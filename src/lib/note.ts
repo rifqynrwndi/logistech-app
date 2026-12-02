@@ -11,12 +11,19 @@ export interface NoteInput {
   note?: string;
   tanggal: string;
   today: string;
+  includeBackdate?: boolean;
 }
 
-export function encodeNote({ petugas, note, tanggal, today }: NoteInput) {
+export function encodeNote({
+  petugas,
+  note,
+  tanggal,
+  today,
+  includeBackdate = true,
+}: NoteInput) {
   const parts = [petugas.trim()];
   if (note?.trim()) parts.push(`(${note.trim()})`);
-  if (tanggal !== today) {
+  if (includeBackdate && tanggal !== today) {
     parts.push(`(Dialihkan dari ${formatDate(tanggal, "dd/MM/yyyy")})`);
   }
   return parts.join(" ");

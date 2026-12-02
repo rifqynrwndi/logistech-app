@@ -15,7 +15,7 @@ import { saveTransactions } from "@/app/actions";
 import { FilterSelect } from "@/components/filter-select";
 import { SelectMenu } from "@/components/select-menu";
 import { cn } from "@/lib/cn";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import {
   buildNotaRows,
   getNextAnchor,
@@ -258,7 +258,6 @@ export function KeluarForm({
   const router = useRouter();
   const [tanggal, setTanggal] = useState(today);
   const [tujuan, setTujuan] = useState("");
-  const [backdateWarningDismissed, setBackdateWarningDismissed] = useState(false);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -587,11 +586,7 @@ export function KeluarForm({
               <input
                 type="date"
                 value={tanggal}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setBackdateWarningDismissed(tanggal !== today);
-                  setTanggal(value);
-                }}
+                onChange={(event) => setTanggal(event.target.value)}
                 className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-[12px] text-ink focus:border-navy"
               />
             </label>
@@ -613,16 +608,6 @@ export function KeluarForm({
             <span className="text-[11px] text-muted">Petugas</span>
             <span className="text-[12px] font-medium text-ink">{petugas}</span>
           </div>
-
-          {tanggal !== today && !backdateWarningDismissed && (
-            <p className="mt-2 rounded-lg border border-amber/20 bg-amber/5 px-3 py-2 text-[11px] text-amber">
-              Tanggal nota lebih awal. Keterangan akan ditambah{" "}
-              <span className="font-mono">
-                (Dialihkan dari {formatDate(tanggal, "dd/MM/yyyy")})
-              </span>
-              .
-            </p>
-          )}
 
           <div className="mt-5">
             <span className="text-[11px] font-medium text-muted">Item</span>
