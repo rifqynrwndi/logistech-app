@@ -14,7 +14,7 @@ export const metadata = { title: "Input KELUAR" };
 export default async function InputKeluarPage() {
   const items = await getItemList();
   const [poByCode, lastIssuedPoByCode, tujuan] = await Promise.all([
-    getPoBalancesMap(items),
+    getPoBalancesMap(),
     getLastIssuedPoMap(),
     getTujuanOptions(),
   ]);

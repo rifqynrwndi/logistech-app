@@ -1,4 +1,5 @@
-import { StockExplorer, type StockStatusFilter } from "@/components/stock-explorer";
+import { StockExplorer } from "@/components/stock-explorer";
+import type { StockStatusFilter } from "@/lib/stock-view";
 import { getStockRows } from "@/lib/data";
 
 

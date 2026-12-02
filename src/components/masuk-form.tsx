@@ -8,7 +8,7 @@ import { saveTransactions, type SaveRowInput } from "@/app/actions";
 import { SelectMenu } from "@/components/select-menu";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber } from "@/lib/format";
-import { buildKeterangan } from "@/lib/keterangan";
+import { encodeNote } from "@/lib/note";
 import { convertToBase, getUnitOptions } from "@/lib/po";
 import type { ItemWithStock, PoBalance } from "@/lib/types";
 
@@ -173,12 +173,12 @@ export function MasukForm({
         supplier: line.supplier,
         status: "MASUK",
         tujuan,
-        keterangan: buildKeterangan(
+        keterangan: encodeNote({
           petugas,
-          noteParts.filter(Boolean).join(" · "),
+          note: noteParts.filter(Boolean).join(" · "),
           tanggal,
           today,
-        ),
+        }),
         tanggal,
       });
     }

@@ -8,65 +8,34 @@ import {
   useTransition,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { format, subDays } from "date-fns";
 import { ChevronRight, Pencil, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { deleteTransaction, updateTransaction } from "@/app/actions";
 import { FilterSelect } from "@/components/filter-select";
 import { Pagination } from "@/components/pagination";
 import { StatusBadge } from "@/components/status-badge";
+import { getNotaSiblings } from "@/lib/nota";
 import { decodeTransactions } from "@/lib/transaction-codec";
 import { cn } from "@/lib/cn";
+import { formatDate, formatNumber } from "@/lib/format";
 import {
-  formatDate,
-  formatNumber,
   getBackdateNote,
   getKeterangan,
   getNote,
   getPetugas,
-  todayISO,
-} from "@/lib/format";
+} from "@/lib/note";
+import { paginate } from "@/lib/table-state";
+import {
+  createDateContext,
+  dateOptions,
+  filterTransactions,
+  readTransactionFilters,
+  transactionSearchParams,
+  type DateFilter,
+} from "@/lib/transaction-view";
 import type { Status, Transaction } from "@/lib/types";
 
-type DateFilter = "all" | "today" | "7d" | "month" | "custom";
-
 const PAGE_SIZE = 50;
-
-const dateOptions: { value: DateFilter; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "today", label: "Hari ini" },
-  { value: "7d", label: "7 hari" },
-  { value: "month", label: "Bulan ini" },
-  { value: "custom", label: "Rentang" },
-];
-
-const dateFilterValues = new Set<DateFilter>(
-  dateOptions.map((option) => option.value),
-);
-
-interface DateContext {
-  today: string;
-  weekStart: string;
-  monthPrefix: string;
-}
-
-function matchesDate(
-  tx: Transaction,
-  filter: DateFilter,
-  from: string,
-  to: string,
-  context: DateContext,
-) {
-  if (filter === "today") return tx.tanggal === context.today;
-  if (filter === "7d") return tx.tanggal >= context.weekStart;
-  if (filter === "month") return tx.tanggal.slice(0, 7) === context.monthPrefix;
-  if (filter === "custom") {
-    if (from && tx.tanggal < from) return false;
-    if (to && tx.tanggal > to) return false;
-    return true;
-  }
-  return true;
-}
 
 export function TransactionTable({
   payload,
@@ -81,27 +50,21 @@ export function TransactionTable({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
-  const [dateFilter, setDateFilter] = useState<DateFilter>(() => {
-    const filter = searchParams.get("date");
-    return filter && dateFilterValues.has(filter as DateFilter)
-      ? (filter as DateFilter)
-      : "all";
-  });
-  const [from, setFrom] = useState(() => searchParams.get("from") ?? "");
-  const [to, setTo] = useState(() => searchParams.get("to") ?? "");
-  const [tujuan, setTujuan] = useState(() => searchParams.get("tujuan") ?? "all");
-  const [supplier, setSupplier] = useState(
-    () => searchParams.get("supplier") ?? "all",
+  const initial = useMemo(
+    () => readTransactionFilters(searchParams),
+    [searchParams],
   );
-  const [po, setPo] = useState(() => searchParams.get("po") ?? "all");
-  const [petugas, setPetugas] = useState(
-    () => searchParams.get("petugas") ?? "all",
+  const [query, setQuery] = useState(initial.filters.query);
+  const [dateFilter, setDateFilter] = useState<DateFilter>(
+    initial.filters.dateFilter,
   );
-  const [page, setPage] = useState(() => {
-    const value = Number(searchParams.get("page"));
-    return Number.isInteger(value) && value > 0 ? value : 1;
-  });
+  const [from, setFrom] = useState(initial.filters.from);
+  const [to, setTo] = useState(initial.filters.to);
+  const [tujuan, setTujuan] = useState(initial.filters.tujuan);
+  const [supplier, setSupplier] = useState(initial.filters.supplier);
+  const [po, setPo] = useState(initial.filters.po);
+  const [petugas, setPetugas] = useState(initial.filters.petugas);
+  const [page, setPage] = useState(initial.page);
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
@@ -115,14 +78,7 @@ export function TransactionTable({
   const [pending, startTransition] = useTransition();
   // Compute date bounds once. Calling todayISO()/Intl per row made
   // filtering 27k+ transactions take seconds.
-  const dateContext = useMemo<DateContext>(() => {
-    const today = todayISO();
-    return {
-      today,
-      weekStart: format(subDays(new Date(), 6), "yyyy-MM-dd"),
-      monthPrefix: today.slice(0, 7),
-    };
-  }, []);
+  const dateContext = useMemo(() => createDateContext(), []);
   const deferredQuery = useDeferredValue(query);
   const deferredDateFilter = useDeferredValue(dateFilter);
   const deferredFrom = useDeferredValue(from);
@@ -186,77 +142,44 @@ export function TransactionTable({
     return map;
   }, [transactions, supplierByPoJson]);
 
-  const filtered = useMemo(() => {
-    const needle = deferredQuery.trim().toLowerCase();
-    return transactions.filter((tx) => {
-      if (
-        !matchesDate(
-          tx,
-          deferredDateFilter,
-          deferredFrom,
-          deferredTo,
-          dateContext,
-        )
-      ) {
-        return false;
-      }
-      if (deferredTujuan !== "all" && tx.tujuan !== deferredTujuan) return false;
-      if (deferredSupplier !== "all" && tx.supplier !== deferredSupplier) {
-        return false;
-      }
-      if (deferredPo === "none") {
-        if (tx.po) return false;
-      } else if (deferredPo !== "all" && tx.po !== deferredPo) {
-        return false;
-      }
-      if (
-        deferredPetugas !== "all" &&
-        getPetugas(tx.keterangan) !== deferredPetugas
-      ) {
-        return false;
-      }
-      if (!needle) return true;
-      return [
-        tx.namaItem,
-        tx.code,
-        tx.po ?? "",
-        tx.supplier ?? "",
-        tx.tujuan,
-        tx.keterangan,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle);
-    });
-  }, [
-    transactions,
-    deferredQuery,
-    deferredDateFilter,
-    deferredFrom,
-    deferredTo,
-    deferredTujuan,
-    deferredSupplier,
-    deferredPo,
-    deferredPetugas,
-    dateContext,
-  ]);
+  const filtered = useMemo(
+    () =>
+      filterTransactions(
+        transactions,
+        {
+          query: deferredQuery,
+          dateFilter: deferredDateFilter,
+          from: deferredFrom,
+          to: deferredTo,
+          tujuan: deferredTujuan,
+          supplier: deferredSupplier,
+          po: deferredPo,
+          petugas: deferredPetugas,
+        },
+        dateContext,
+      ),
+    [
+      transactions,
+      deferredQuery,
+      deferredDateFilter,
+      deferredFrom,
+      deferredTo,
+      deferredTujuan,
+      deferredSupplier,
+      deferredPo,
+      deferredPetugas,
+      dateContext,
+    ],
+  );
 
   useEffect(() => {
     // Next patches history.replaceState and re-renders the router tree.
     // Debounce so changing date/range does not trigger a render per keystroke.
     const timer = window.setTimeout(() => {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
-      if (dateFilter !== "all") params.set("date", dateFilter);
-      if (dateFilter === "custom") {
-        if (from) params.set("from", from);
-        if (to) params.set("to", to);
-      }
-      if (tujuan !== "all") params.set("tujuan", tujuan);
-      if (supplier !== "all") params.set("supplier", supplier);
-      if (po !== "all") params.set("po", po);
-      if (petugas !== "all") params.set("petugas", petugas);
-      if (page > 1) params.set("page", String(page));
+      const params = transactionSearchParams(
+        { query, dateFilter, from, to, tujuan, supplier, po, petugas },
+        page,
+      );
       const suffix = params.toString();
       const target = `${pathname}${suffix ? `?${suffix}` : ""}`;
       if (`${window.location.pathname}${window.location.search}` !== target) {
@@ -288,8 +211,9 @@ export function TransactionTable({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageData = paginate(filtered, page, PAGE_SIZE);
+  const totalPages = pageData.totalPages;
+  const pageRows = pageData.rows;
   const hasFilters =
     query.trim() !== "" ||
     dateFilter !== "all" ||
@@ -301,14 +225,7 @@ export function TransactionTable({
     petugas !== "all";
 
   const siblings = selected
-    ? transactions.filter(
-        (tx) =>
-          tx.code === selected.code &&
-          tx.tanggal === selected.tanggal &&
-          tx.tujuan === selected.tujuan &&
-          tx.keterangan === selected.keterangan &&
-          tx.po,
-      )
+    ? getNotaSiblings(transactions, selected)
     : [];
 
   function resetFilters() {
@@ -459,7 +376,7 @@ export function TransactionTable({
                   setQuery(event.target.value);
                   setPage(1);
                 }}
-                placeholder="Cari item, kode, PO, supplier..."
+                placeholder="Cari item, kode, ID, PO, supplier..."
                 aria-label="Cari transaksi"
                 className="h-8 w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-[12px] text-ink placeholder:text-muted focus:border-navy"
               />
@@ -645,7 +562,7 @@ export function TransactionTable({
             Menampilkan {pageRows.length} dari {formatNumber(filtered.length)} baris
           </p>
           <Pagination
-            page={page}
+            page={pageData.page}
             totalPages={totalPages}
             onPageChange={setPage}
           />

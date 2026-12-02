@@ -4,81 +4,32 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Pagination } from "@/components/pagination";
+import { stockStatusOf } from "@/lib/stock-status";
+import {
+  groupTotal,
+  itemMatchesStatus,
+  poMatchesStatus,
+  zeroLast,
+  type StockStatusFilter,
+} from "@/lib/stock-view";
+import { paginate } from "@/lib/table-state";
 import { formatNumber } from "@/lib/format";
 import type { StockRow } from "@/lib/types";
 
 type GroupMode = "item" | "po";
-export type StockStatusFilter =
-  | "all"
-  | "safe"
-  | "below-min"
-  | "minus"
-  | "zero";
-
 const PAGE_SIZE = 25;
 
-function zeroLast(a: number, b: number) {
-  if (a === 0 && b !== 0) return 1;
-  if (a !== 0 && b === 0) return -1;
-  return 0;
-}
-
-function groupTotal(rows: StockRow[]) {
-  return rows.reduce(
-    (acc, row) => ({
-      received: acc.received + row.received,
-      issued: acc.issued + row.issued,
-      balance: acc.balance + row.balance,
-    }),
-    { received: 0, issued: 0, balance: 0 },
-  );
-}
-
-function itemMatchesStatus(
-  item: StockRow,
-  children: StockRow[],
-  filter: StockStatusFilter,
-) {
-  if (filter === "all") return true;
-  const negative =
-    item.balance < 0 || children.some((child) => child.balance < 0);
-  const belowMin = item.minStock !== null && item.balance < item.minStock;
-
-  if (filter === "minus") return negative;
-  if (filter === "below-min") return !negative && belowMin;
-  if (filter === "zero") return item.balance === 0;
-  return !negative && !belowMin;
-}
-
-function poMatchesStatus(
-  total: { balance: number },
-  rows: StockRow[],
-  filter: StockStatusFilter,
-) {
-  if (filter === "all") return true;
-  const belowMin = rows.some(
-    (row) => row.minStock !== null && row.balance < row.minStock,
-  );
-  if (filter === "minus") return total.balance < 0;
-  if (filter === "below-min") return total.balance >= 0 && belowMin;
-  if (filter === "zero") return total.balance === 0;
-  return total.balance > 0 && !belowMin;
-}
-
 function stateOf(row: StockRow) {
-  if (row.balance < 0) {
-    return { label: "Minus", dot: "bg-red", text: "text-red-ink" };
-  }
-  if (row.kind === "item") {
-    if (row.minStock !== null && row.balance < row.minStock) {
-      return { label: "Di bawah minimum", dot: "bg-amber", text: "text-amber" };
-    }
-    return { label: "Aman", dot: "bg-green", text: "text-muted" };
-  }
-  if (row.balance === 0) {
-    return { label: "Habis", dot: "bg-muted", text: "text-muted" };
-  }
-  return { label: "Ada stok", dot: "bg-green", text: "text-muted" };
+  const status = stockStatusOf(row);
+  const tone =
+    status.key === "minus"
+      ? { dot: "bg-red", text: "text-red-ink" }
+      : status.key === "below-min"
+        ? { dot: "bg-amber", text: "text-amber" }
+        : status.key === "zero"
+          ? { dot: "bg-muted", text: "text-muted" }
+          : { dot: "bg-green", text: "text-muted" };
+  return { ...status, ...tone };
 }
 
 function BalanceMeter({
@@ -233,13 +184,17 @@ export function StockExplorer({
     });
   }
 
-  const totalGroups =
-    groupBy === "item" ? visibleItemGroups.length : visiblePoGroups.length;
-  const totalPages = Math.max(1, Math.ceil(totalGroups / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
+  const activeGroups =
+    groupBy === "item" ? visibleItemGroups : visiblePoGroups;
+  const pageData = paginate<unknown>(activeGroups, page, PAGE_SIZE);
+  const totalGroups = pageData.total;
+  const totalPages = pageData.totalPages;
+  const currentPage = pageData.page;
   const pageStart = (currentPage - 1) * PAGE_SIZE;
-  const pagedItemGroups = visibleItemGroups.slice(pageStart, pageStart + PAGE_SIZE);
-  const pagedPoGroups = visiblePoGroups.slice(pageStart, pageStart + PAGE_SIZE);
+  const pagedItemGroups =
+    groupBy === "item" ? visibleItemGroups.slice(pageStart, pageStart + PAGE_SIZE) : [];
+  const pagedPoGroups =
+    groupBy === "po" ? visiblePoGroups.slice(pageStart, pageStart + PAGE_SIZE) : [];
 
   return (
     <div className="rounded-xl border border-line bg-surface">

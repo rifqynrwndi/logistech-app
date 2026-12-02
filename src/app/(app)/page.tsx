@@ -12,12 +12,8 @@ import {
 } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
 import { getDashboardData } from "@/lib/data";
-import {
-  formatDate,
-  formatNumber,
-  getPetugas,
-  todayISO,
-} from "@/lib/format";
+import { formatDate, formatNumber, todayISO } from "@/lib/format";
+import { getPetugas } from "@/lib/note";
 
 
 export default async function DashboardPage() {

@@ -1,118 +1,34 @@
 import { formatISO, subDays } from "date-fns";
 import type { Item, Transaction, User } from "./types";
+import { unitRules } from "./units";
 import { userId } from "./user-id";
 
 const today = new Date();
 const iso = (d: Date) => formatISO(d, { representation: "date" });
 const at = (daysAgo: number) => iso(subDays(today, Math.max(0, daysAgo)));
 
-const ITEM_DEFS: Omit<Item, "minStock">[] = [
-  {
-    code: "B040120001",
-    name: "STRAPPING BAND 600 X 15 X 1,5 BIRU",
-    unit: "pcs",
-    units: [
-      { unit: "pcs", factor: 1 },
-      { unit: "roll", factor: 600 },
-    ],
-  },
-  {
-    code: "B040120003",
-    name: "STRAPPING BAND 600 X 15 X 1,5 HITAM",
-    unit: "pcs",
-    units: [
-      { unit: "pcs", factor: 1 },
-      { unit: "roll", factor: 600 },
-    ],
-  },
-  {
-    code: "B040120005",
-    name: "STRAPPING BAND 600 X 15 X 1,5 MERAH",
-    unit: "pcs",
-    units: [
-      { unit: "pcs", factor: 1 },
-      { unit: "roll", factor: 600 },
-    ],
-  },
-  {
-    code: "B040010052",
-    name: "MC GOLDEN HILL 360 x 300 x 195 HITAM SW",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
-  },
-  {
-    code: "B040010010",
-    name: "MC BLANGKO KECIL 350 X 285 X 190 COKELAT SW",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
-  },
+const ITEM_DEFS: { code: string; name: string }[] = [
+  { code: "B040120001", name: "STRAPPING BAND 600 X 15 X 1,5 BIRU" },
+  { code: "B040120003", name: "STRAPPING BAND 600 X 15 X 1,5 HITAM" },
+  { code: "B040120005", name: "STRAPPING BAND 600 X 15 X 1,5 MERAH" },
+  { code: "B040010052", name: "MC GOLDEN HILL 360 x 300 x 195 HITAM SW" },
+  { code: "B040010010", name: "MC BLANGKO KECIL 350 X 285 X 190 COKELAT SW" },
   {
     code: "B040010113",
     name: "MC CENSEA RPND 5X2Lbs /NORTBROOK 395 X 280 X 135 DW",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
   },
-  {
-    code: "B040030004",
-    name: "POLYBAG 03 X 25 X 50 CM NATURAL HD",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
-  },
-  {
-    code: "B040030030",
-    name: "POLYBAG VACUUM 0,75 X 23 X 34 CM",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
-  },
+  { code: "B040030004", name: "POLYBAG 03 X 25 X 50 CM NATURAL HD" },
+  { code: "B040030030", name: "POLYBAG VACUUM 0,75 X 23 X 34 CM" },
   {
     code: "B040050004",
     name: "STYROFOAM LONG BRIDGE TGP-15 18 X 27,5 CM",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
   },
-  {
-    code: "B040080011",
-    name: "STICKER FIVE STAR WHITE 9 X 11CM 1,8KG",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
-  },
-  {
-    code: "B040090002",
-    name: "BARCODE KPL 2050/2 YELLOW",
-    unit: "pcs",
-    units: [
-      { unit: "pcs", factor: 1 },
-      { unit: "roll", factor: 5000 },
-    ],
-  },
-  {
-    code: "B010070017",
-    name: "SARUNG TANGAN NITRIL STANDART SIZE M",
-    unit: "pcs",
-    units: [
-      { unit: "pcs", factor: 1 },
-      { unit: "pasang", factor: 1 },
-      { unit: "dos", factor: 500 },
-    ],
-  },
-  {
-    code: "B090030001",
-    name: "ALCOHOL 70%",
-    unit: "liter",
-    units: [{ unit: "liter", factor: 1 }],
-  },
-  {
-    code: "B040020071",
-    name: "IC GOLDEN HILL 290 x 190 x 55 mm HITAM",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
-  },
-  {
-    code: "B040060196",
-    name: "LABEL SIZE 9,5 X 4,0 BIRU 8-12 MIKA",
-    unit: "pcs",
-    units: [{ unit: "pcs", factor: 1 }],
-  },
+  { code: "B040080011", name: "STICKER FIVE STAR WHITE 9 X 11CM 1,8KG" },
+  { code: "B040090002", name: "BARCODE KPL 2050/2 YELLOW" },
+  { code: "B010070017", name: "SARUNG TANGAN NITRIL STANDART SIZE M" },
+  { code: "B090030001", name: "ALCOHOL 70%" },
+  { code: "B040020071", name: "IC GOLDEN HILL 290 x 190 x 55 mm HITAM" },
+  { code: "B040060196", name: "LABEL SIZE 9,5 X 4,0 BIRU 8-12 MIKA" },
 ];
 
 const MIN_STOCK: Record<string, number | null> = {
@@ -133,9 +49,11 @@ const MIN_STOCK: Record<string, number | null> = {
   B040060196: 2000,
 };
 
-export const items: Item[] = ITEM_DEFS.map((item) => ({
-  ...item,
-  minStock: MIN_STOCK[item.code] ?? null,
+export const items: Item[] = ITEM_DEFS.map(({ code, name }) => ({
+  code,
+  name,
+  ...unitRules(code, name),
+  minStock: MIN_STOCK[code] ?? null,
 }));
 
 interface PoSeed {

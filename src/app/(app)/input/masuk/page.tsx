@@ -14,7 +14,7 @@ export const metadata = { title: "Input MASUK" };
 export default async function InputMasukPage() {
   const items = await getItemList();
   const [poByCode, supplierOptions, tujuan] = await Promise.all([
-    getPoBalancesMap(items),
+    getPoBalancesMap(),
     getSupplierOptions(),
     getTujuanOptions(),
   ]);

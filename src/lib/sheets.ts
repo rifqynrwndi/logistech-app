@@ -3,10 +3,14 @@ import "server-only";
 import { google } from "googleapis";
 import type {
   ItemWithStock,
-  Status,
   Transaction,
-  UnitOption,
 } from "@/lib/types";
+import { assertWriteAllowed } from "@/lib/write-policy";
+import { unitRules } from "@/lib/units";
+import {
+  decodeSheetTransaction,
+  encodeSheetTransaction,
+} from "@/lib/transaction-codec";
 
 const CACHE_TTL = 20_000;
 
@@ -24,20 +28,6 @@ function sheetId() {
   const id = process.env.GOOGLE_SHEET_ID;
   if (!id) throw new Error("GOOGLE_SHEET_ID belum diisi.");
   return id;
-}
-
-function assertSheetWriteEnabled() {
-  if (process.env.SHEETS_WRITE !== "true") {
-    throw new Error("Mode baca-saja: SHEETS_WRITE belum aktif.");
-  }
-  if (
-    process.env.APP_ENV === "production" &&
-    process.env.PRODUCTION_WRITE_APPROVED !== "true"
-  ) {
-    throw new Error(
-      "Production write belum disetujui: PRODUCTION_WRITE_APPROVED belum true.",
-    );
-  }
 }
 
 function sheets() {
@@ -70,28 +60,6 @@ async function readRange(range: string) {
   return result.data.values ?? [];
 }
 
-function serialToISO(value: unknown): string {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    const ms = Date.UTC(1899, 11, 30) + Math.round(value * 86_400_000);
-    return new Date(ms).toISOString().slice(0, 10);
-  }
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  const text = String(value ?? "").trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
-  const parsed = new Date(text);
-  if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
-  return text;
-}
-
-function poToString(value: unknown): string | null {
-  if (value === null || value === undefined || value === "") return null;
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return String(Math.trunc(value));
-  }
-  const text = String(value).trim().replace(/\.0$/, "");
-  return text || null;
-}
-
 function toNumber(value: unknown) {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
@@ -99,13 +67,6 @@ function toNumber(value: unknown) {
 
 function toText(value: unknown) {
   return String(value ?? "").trim();
-}
-
-function dateToSerial(iso: string) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return Math.round(
-    (Date.UTC(year, month - 1, day) - Date.UTC(1899, 11, 30)) / 86_400_000,
-  );
 }
 
 export async function readSheetTransactions(force = false): Promise<Transaction[]> {
@@ -117,23 +78,8 @@ export async function readSheetTransactions(force = false): Promise<Transaction[
   const transactions: Transaction[] = [];
 
   rows.forEach((row) => {
-    const id = toText(row[0]);
-    if (!id) return;
-    const status = toText(row[7]).toUpperCase() as Status;
-    if (status !== "KELUAR" && status !== "MASUK") return;
-
-    transactions.push({
-      id,
-      tanggal: serialToISO(row[1]),
-      namaItem: toText(row[2]),
-      code: toText(row[3]),
-      jumlah: toNumber(row[4]),
-      po: poToString(row[5]),
-      supplier: toText(row[6]) || null,
-      status,
-      tujuan: toText(row[8]),
-      keterangan: toText(row[10]),
-    });
+    const transaction = decodeSheetTransaction(row);
+    if (transaction) transactions.push(transaction);
   });
 
   // Sheet rows are append-only, so the last row is the newest input.
@@ -187,80 +133,6 @@ async function readStocks(): Promise<Map<string, StockRow>> {
     });
   }
   return map;
-}
-
-const PCS: UnitOption = { unit: "pcs", factor: 1 };
-const ROLL = (factor: number): UnitOption => ({ unit: "roll", factor });
-const DOS: UnitOption = { unit: "dos", factor: 500 };
-const PASANG: UnitOption = { unit: "pasang", factor: 1 };
-
-function unitRules(code: string, name: string): { unit: string; units: UnitOption[] } {
-  const upper = name.toUpperCase();
-
-  if (["B040120001", "B040120003", "B040120005"].includes(code)) {
-    return { unit: "pcs", units: [PCS, ROLL(600)] };
-  }
-  if (code === "B040090002") {
-    return { unit: "pcs", units: [PCS, ROLL(5000)] };
-  }
-  if (code === "B040090008") {
-    return { unit: "pcs", units: [PCS, ROLL(500)] };
-  }
-  if (code === "B040030051") {
-    return { unit: "pcs", units: [PCS, ROLL(1332)] };
-  }
-  if (code === "B040110001") {
-    return { unit: "roll", units: [ROLL(1)] };
-  }
-  if (code === "B010070017" || upper.includes("SARUNG TANGAN NITRIL")) {
-    return { unit: "pcs", units: [PCS, PASANG, DOS] };
-  }
-  if (code === "B090230020") {
-    return {
-      unit: "liter",
-      units: [
-        { unit: "liter", factor: 1 },
-        { unit: "drum", factor: 208 },
-      ],
-    };
-  }
-  if (
-    ["B090030001", "B090030002", "B090030004", "B090320015", "B090320016"].includes(
-      code,
-    ) ||
-    upper.includes("ALCOHOL") ||
-    upper.includes("SABUN")
-  ) {
-    return { unit: "liter", units: [{ unit: "liter", factor: 1 }] };
-  }
-  if (
-    ["B090340004", "B090340005", "B090340006", "B090460004", "B090460005", "B090100001"].includes(
-      code,
-    ) ||
-    upper.includes("STPP") ||
-    upper.includes("GARAM")
-  ) {
-    return { unit: "kg", units: [{ unit: "kg", factor: 1 }] };
-  }
-  if (code === "B090170001" || upper.includes("KAPORIT")) {
-    return { unit: "pail", units: [{ unit: "pail", factor: 1 }] };
-  }
-  if (code === "B030570034" || upper.includes("TINTA")) {
-    return { unit: "botol", units: [{ unit: "botol", factor: 1 }] };
-  }
-  if (code === "B090120001" || upper.includes("FREON")) {
-    return { unit: "tabung", units: [{ unit: "tabung", factor: 1 }] };
-  }
-  if (upper.includes("STRAPPING")) {
-    return { unit: "pcs", units: [PCS, ROLL(600)] };
-  }
-  if (upper.includes("BARCODE")) {
-    return { unit: "pcs", units: [PCS, ROLL(5000)] };
-  }
-  if (upper.includes("SHRINK")) {
-    return { unit: "pcs", units: [PCS, ROLL(1332)] };
-  }
-  return { unit: "pcs", units: [PCS] };
 }
 
 export async function readSheetItemList(): Promise<ItemWithStock[]> {
@@ -319,22 +191,6 @@ export async function readSheetStockItems(): Promise<ItemWithStock[]> {
   return items;
 }
 
-function transactionValues(row: Transaction) {
-  return [
-    row.id,
-    dateToSerial(row.tanggal),
-    row.namaItem,
-    row.code,
-    row.jumlah,
-    row.po ? Number(row.po) : "",
-    row.supplier ?? "",
-    row.status,
-    row.tujuan,
-    "",
-    row.keterangan,
-  ];
-}
-
 async function formatDateColumn(startRow: number, endRow: number) {
   const targetSheetId = await getTransactionSheetId();
   await sheets().spreadsheets.batchUpdate({
@@ -364,8 +220,8 @@ async function formatDateColumn(startRow: number, endRow: number) {
 }
 
 export async function appendSheetTransactions(rows: Transaction[]) {
-  assertSheetWriteEnabled();
-  const values = rows.map(transactionValues);
+  assertWriteAllowed();
+  const values = rows.map(encodeSheetTransaction);
 
   const response = await sheets().spreadsheets.values.append({
     spreadsheetId: sheetId(),
@@ -388,7 +244,7 @@ export async function updateSheetTransaction(
   id: string,
   transaction: Transaction,
 ) {
-  assertSheetWriteEnabled();
+  assertWriteAllowed();
   const rows = await readRange("TRANSAKSI!A2:A");
   const index = rows.findIndex((row) => toText(row[0]) === id);
   if (index === -1) return false;
@@ -398,7 +254,7 @@ export async function updateSheetTransaction(
     spreadsheetId: sheetId(),
     range: `TRANSAKSI!A${rowNumber}:K${rowNumber}`,
     valueInputOption: "RAW",
-    requestBody: { values: [transactionValues(transaction)] },
+    requestBody: { values: [encodeSheetTransaction(transaction)] },
   });
   await formatDateColumn(rowNumber, rowNumber);
 
@@ -424,7 +280,7 @@ async function getTransactionSheetId() {
 }
 
 export async function deleteSheetTransaction(id: string) {
-  assertSheetWriteEnabled();
+  assertWriteAllowed();
   const rows = await readRange("TRANSAKSI!A2:A");
   const index = rows.findIndex((row) => toText(row[0]) === id);
   if (index === -1) return false;

@@ -12,12 +12,8 @@ import {
 import { authConfigured } from "@/lib/auth-enabled";
 import { getSessionUser } from "@/lib/auth-session";
 import { parseISODate, todayISO } from "@/lib/format";
-import {
-  buildStockRows,
-  computeAllPoBalances,
-  computePoBalances,
-  itemStock,
-} from "@/lib/po";
+import { buildCatalogModel, type CatalogModel } from "@/lib/catalog";
+import { stockStatusOf } from "@/lib/stock-status";
 import {
   invalidateSheetsCache,
   readSheetItemList,
@@ -42,14 +38,12 @@ import type {
 
 const DATA_TTL = 30_000;
 
-let stockRowsCache: { at: number; rows: StockRow[] } | null = null;
+let catalogCache: { at: number; model: CatalogModel } | null = null;
 let dashboardCache: { at: number; data: DashboardData } | null = null;
-let poMapCache: { at: number; map: Record<string, PoBalance[]> } | null = null;
 
 export function invalidateDataCache() {
-  stockRowsCache = null;
+  catalogCache = null;
   dashboardCache = null;
-  poMapCache = null;
   invalidateSheetsCache();
 }
 
@@ -64,59 +58,45 @@ export async function getAllTransactions(): Promise<Transaction[]> {
   });
 }
 
-export async function getItemList(): Promise<ItemWithStock[]> {
-  if (isSheetsMode()) return readSheetItemList();
+async function getCatalog(): Promise<CatalogModel> {
+  if (catalogCache && Date.now() - catalogCache.at < DATA_TTL) {
+    return catalogCache.model;
+  }
 
-  const all = await getAllTransactions();
-  return items.map((item) => ({
-    ...item,
-    stock: itemStock(all, item.code),
-  }));
+  const [products, stockItems, transactions] = await Promise.all([
+    isSheetsMode() ? readSheetItemList() : Promise.resolve(items),
+    isSheetsMode() ? readSheetStockItems() : Promise.resolve(items),
+    getAllTransactions(),
+  ]);
+  const model = buildCatalogModel({
+    products,
+    stockItems,
+    transactions,
+  });
+  catalogCache = { at: Date.now(), model };
+  return model;
+}
+
+export async function getItemList(): Promise<ItemWithStock[]> {
+  return (await getCatalog()).products;
 }
 
 export async function getPoBalancesForItem(code: string): Promise<PoBalance[]> {
-  const all = await getAllTransactions();
-  return computePoBalances(all, code);
+  return (await getCatalog()).poByCode[code] ?? [];
 }
 
 export async function getLastIssuedPoMap(): Promise<Record<string, string | null>> {
-  const all = await getAllTransactions();
-  const map: Record<string, string | null> = {};
-  for (const tx of all) {
-    if (tx.status === "KELUAR" && tx.code && tx.po && map[tx.code] === undefined) {
-      map[tx.code] = tx.po;
-    }
-  }
-  return map;
+  return (await getCatalog()).lastIssuedPoByCode;
 }
 
-export async function getPoBalancesMap(
-  preloadedItems?: ItemWithStock[],
-): Promise<Record<string, PoBalance[]>> {
-  if (poMapCache && Date.now() - poMapCache.at < DATA_TTL) {
-    return poMapCache.map;
-  }
-  const [all, itemList] = await Promise.all([
-    getAllTransactions(),
-    preloadedItems ? Promise.resolve(preloadedItems) : getItemList(),
-  ]);
-  const grouped = computeAllPoBalances(all);
-  const map = Object.fromEntries(
-    itemList.map((item) => [item.code, grouped.get(item.code) ?? []]),
-  );
-  poMapCache = { at: Date.now(), map };
-  return map;
+export async function getPoBalancesMap(): Promise<
+  Record<string, PoBalance[]>
+> {
+  return (await getCatalog()).poByCode;
 }
 
 export async function getStockRows(): Promise<StockRow[]> {
-  if (stockRowsCache && Date.now() - stockRowsCache.at < DATA_TTL) {
-    return stockRowsCache.rows;
-  }
-  const itemList = isSheetsMode() ? await readSheetStockItems() : items;
-  const all = await getAllTransactions();
-  const rows = buildStockRows(itemList, all);
-  stockRowsCache = { at: Date.now(), rows };
-  return rows;
+  return (await getCatalog()).stockRows;
 }
 
 export async function getTransactionById(id: string): Promise<Transaction | null> {
@@ -136,13 +116,10 @@ export async function getDashboardData(): Promise<DashboardData> {
   const todayMasuk = todayRows.filter((tx) => tx.status === "MASUK").length;
 
   const belowMin = stockRows.filter(
-    (row) =>
-      row.kind === "item" &&
-      row.minStock !== null &&
-      row.balance < row.minStock,
+    (row) => row.kind === "item" && stockStatusOf(row).key === "below-min",
   );
   const negativePos = stockRows.filter(
-    (row) => row.kind === "po" && row.balance < 0,
+    (row) => row.kind === "po" && stockStatusOf(row).key === "minus",
   );
   const itemIssues = new Set<string>([
     ...belowMin.map((row) => row.itemCode),

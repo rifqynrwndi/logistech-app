@@ -11,25 +11,22 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { saveTransactions, type SaveRowInput } from "@/app/actions";
+import { saveTransactions } from "@/app/actions";
 import { FilterSelect } from "@/components/filter-select";
 import { SelectMenu } from "@/components/select-menu";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber } from "@/lib/format";
-import { buildKeterangan } from "@/lib/keterangan";
-import { allocateForKeluar, convertToBase, getUnitOptions } from "@/lib/po";
+import {
+  buildNotaRows,
+  getNextAnchor,
+  suggestNotaAllocations,
+  validateNotaLine,
+  type NotaLineState,
+} from "@/lib/nota";
+import { convertToBase, getUnitOptions } from "@/lib/po";
 import type { Allocation, ItemWithStock, PoBalance } from "@/lib/types";
 
-interface PendingLine {
-  key: string;
-  item: ItemWithStock;
-  qty: number;
-  unit: string;
-  baseQty: number;
-  allocations: Allocation[];
-  serial: string;
-  note: string;
-}
+type PendingLine = NotaLineState & { key: string };
 
 const SERIAL_ITEM_CODE = "B040070001";
 const SERIAL_ITEM_NAME = "NOMOR URUT 3,5 X 1,5 BIRU 1 MIKA";
@@ -300,53 +297,28 @@ export function KeluarForm({
       .slice(0, 7);
   }, [items, query]);
 
-  const allocationTotal = allocations.reduce(
-    (sum, allocation) => sum + allocation.qty,
-    0,
-  );
-  const availableTotal = balances.reduce(
-    (sum, balance) => sum + Math.max(0, balance.balance),
-    0,
-  );
-  const shortfallQty = Math.max(0, baseQty - allocationTotal);
-  const hasShortfall = allocations.some(
-    (allocation) => allocation.shortfall && allocation.qty > 0,
-  );
-  const noPoShortfall = allocations.some(
-    (allocation) => allocation.shortfall && allocation.qty > 0 && !allocation.po,
-  );
-  const overBalance = allocations.some(
-    (allocation) =>
-      !allocation.shortfall &&
-      !allocation.manual &&
-      allocation.po &&
-      allocation.qty > allocation.balance,
-  );
-  const needsConfirm = hasShortfall || overBalance || shortfallQty > 0;
-  const exact = Math.abs(allocationTotal - baseQty) < 0.001;
-  const allPriced = allocations.every(
-    (allocation) =>
-      allocation.qty <= 0 ||
-      Boolean(allocation.shortfall) ||
-      /^\d{9}$/.test(allocation.po),
-  );
-  const allSupplied = allocations.every(
-    (allocation) =>
-      allocation.qty <= 0 ||
-      Boolean(allocation.shortfall) ||
-      allocation.supplier.trim().length > 0,
-  );
   const requiresSerial = needsSerialNumber(selectedItem);
   const tujuanValid = tujuanOptions.includes(tujuan);
-  const canAdd =
-    Boolean(selectedItem) &&
-    Boolean(tujuan.trim()) &&
-    tujuanValid &&
-    baseQty > 0 &&
-    exact &&
-    allPriced &&
-    allSupplied &&
-    (!needsConfirm || confirmedShortfall);
+  const validation = validateNotaLine({
+    item: selectedItem,
+    allocations,
+    baseQty,
+    balances,
+    tujuan,
+    tujuanValid,
+    confirmed: confirmedShortfall,
+  });
+  const {
+    allocationTotal,
+    availableTotal,
+    shortfallQty,
+    exact,
+    allPriced,
+    allSupplied,
+    noPoShortfall,
+    needsConfirm,
+    canAdd,
+  } = validation;
 
   const availablePos = balances.filter(
     (balance) => !allocations.some((allocation) => allocation.po === balance.po),
@@ -373,13 +345,13 @@ export function KeluarForm({
     if (!item) return [];
     const parsed = Number(qtyValue);
     if (!Number.isFinite(parsed) || parsed <= 0) return [];
-    const itemBalances = poByCode[item.code] ?? [];
-    const base = convertToBase(item, parsed, unitValue);
-    return allocateForKeluar(
-      base,
-      itemBalances,
-      lastIssuedByCode[item.code] ?? null,
-    );
+    return suggestNotaAllocations({
+      item,
+      qty: parsed,
+      unit: unitValue,
+      balances: poByCode[item.code] ?? [],
+      lastIssuedPo: lastIssuedByCode[item.code] ?? null,
+    }).allocations;
   }
 
   function selectItem(item: ItemWithStock) {
@@ -527,9 +499,7 @@ export function KeluarForm({
       },
     ]);
 
-    const anchorPo = allocations
-      .filter((allocation) => allocation.po)
-      .at(-1)?.po;
+    const anchorPo = getNextAnchor(allocations);
     if (anchorPo) {
       setLastIssuedByCode((current) => ({
         ...current,
@@ -560,38 +530,16 @@ export function KeluarForm({
       toast.error("Belum ada item di sesi ini.");
       return;
     }
-    const rows: SaveRowInput[] = [];
-    for (const line of lines) {
-      for (const allocation of line.allocations) {
-        if (allocation.qty <= 0) continue;
-        const noteParts = [
-          line.serial ? `Nomor urut: ${line.serial}` : "",
-          line.note,
-        ];
-        if (
-          allocation.manual &&
-          !knownSupplierKeys.has(allocation.supplier.toLowerCase())
-        ) {
-          noteParts.push(`Supplier: ${allocation.supplier}`);
-        }
-        rows.push({
-          code: line.item.code,
-          qty: allocation.qty,
-          po: allocation.po,
-          supplier: allocation.supplier,
-          shortfall: Boolean(allocation.shortfall && !allocation.po),
-          status: "KELUAR",
+    const rows = lines.flatMap(
+      (line) =>
+        buildNotaRows(line, {
           tujuan,
-          keterangan: buildKeterangan(
-            petugas,
-            noteParts.filter(Boolean).join(" · "),
-            tanggal,
-            today,
-          ),
           tanggal,
-        });
-      }
-    }
+          petugas,
+          today,
+          knownSupplierKeys,
+        }).rows,
+    );
 
     startTransition(async () => {
       const result = await saveTransactions(rows);

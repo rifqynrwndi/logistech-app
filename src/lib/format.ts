@@ -29,30 +29,6 @@ export function formatDateInput(iso: string) {
   return format(parseISODate(iso), "yyyy-MM-dd");
 }
 
-export function getPetugas(keterangan: string) {
-  return keterangan.split("(")[0]?.trim() || "—";
-}
-
-export function getNote(keterangan: string) {
-  const matches = keterangan.match(/\(([^)]+)\)/g) ?? [];
-  const notes = matches
-    .map((match) => match.slice(1, -1))
-    .filter((note) => !note.startsWith("Dialihkan dari"));
-  return notes.length > 0 ? notes.map((note) => `(${note})`).join(" ") : null;
-}
-
-export function getBackdateNote(keterangan: string) {
-  const match = keterangan.match(/\(Dialihkan dari [^)]+\)/);
-  return match?.[0] ?? null;
-}
-
-export function getKeterangan(keterangan: string) {
-  const parts = [getNote(keterangan), getBackdateNote(keterangan)].filter(
-    (part): part is string => Boolean(part),
-  );
-  return parts.length > 0 ? parts.join(" · ") : "";
-}
-
 const JAKARTA_TZ = "Asia/Jakarta";
 
 export function todayISO() {
