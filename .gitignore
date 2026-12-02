@@ -1,0 +1,31 @@
+# Secrets
+logistech-*.json
+service-account*.json
+*.key
+.env
+.env.*
+!.env.example
+
+# Dependencies / build
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+*.tsbuildinfo
+
+# Runtime data / backups
+backups/
+data/
+*.xlsx
+
+# Local tooling
+AGENTS.md
+.agents/
+.codex/
+.impeccable/
+skills-lock.json
+
+# OS / editor
+.DS_Store
+Thumbs.db

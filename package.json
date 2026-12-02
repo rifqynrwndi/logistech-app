@@ -1,0 +1,39 @@
+{
+  "name": "logistech",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "backup:sheet": "node scripts/backup-sheet.mjs",
+    "db:migrate": "drizzle-kit migrate",
+    "db:check": "node scripts/check-db.mjs",
+    "user:add": "node scripts/add-user.mjs"
+  },
+  "dependencies": {
+    "@auth/drizzle-adapter": "^1.11.3",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "drizzle-orm": "^0.45.4",
+    "googleapis": "^190.0.0",
+    "lucide-react": "^1.81.0",
+    "next": "16.4.6",
+    "next-auth": "^5.0.0-beta.32",
+    "postgres": "^4.1.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}
