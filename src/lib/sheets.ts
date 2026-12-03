@@ -219,23 +219,63 @@ async function formatDateColumn(startRow: number, endRow: number) {
   });
 }
 
+async function ensureTransactionRows(targetRow: number) {
+  const targetSheetId = await getTransactionSheetId();
+  const meta = await sheets().spreadsheets.get({
+    spreadsheetId: sheetId(),
+    fields: "sheets.properties",
+  });
+  const sheet = meta.data.sheets?.find(
+    (candidate) => candidate.properties?.sheetId === targetSheetId,
+  );
+  const currentRows = sheet?.properties?.gridProperties?.rowCount ?? 0;
+  if (targetRow <= currentRows) return;
+
+  const extra = targetRow - currentRows;
+  await sheets().spreadsheets.batchUpdate({
+    spreadsheetId: sheetId(),
+    requestBody: {
+      requests: [
+        {
+          insertDimension: {
+            range: {
+              sheetId: targetSheetId,
+              dimension: "ROWS",
+              startIndex: currentRows,
+              endIndex: currentRows + extra,
+            },
+            inheritFromBefore: true,
+          },
+        },
+      ],
+    },
+  });
+}
+
 export async function appendSheetTransactions(rows: Transaction[]) {
   assertWriteAllowed();
-  const values = rows.map(encodeSheetTransaction);
+  if (rows.length === 0) return;
 
-  const response = await sheets().spreadsheets.values.append({
-    spreadsheetId: sheetId(),
-    range: "TRANSAKSI!A:K",
-    valueInputOption: "RAW",
-    insertDataOption: "INSERT_ROWS",
-    requestBody: { values },
+  const values = rows.map(encodeSheetTransaction);
+  const existing = await readRange("TRANSAKSI!A2:A");
+  let lastRow = 1;
+  existing.forEach((row, index) => {
+    if (toText(row[0])) lastRow = index + 2;
   });
 
-  const updatedRange = response.data.updates?.updatedRange ?? "";
-  const rangeMatch = updatedRange.match(/![A-Z]+(\d+):[A-Z]+(\d+)/);
-  if (rangeMatch) {
-    await formatDateColumn(Number(rangeMatch[1]), Number(rangeMatch[2]));
-  }
+  // Do not use values.append here: with filter views/tables Google may append
+  // after the last row of a detected table, which can be in the middle of the
+  // sheet. Write immediately after the last populated ID instead.
+  const startRow = lastRow + 1;
+  const endRow = startRow + values.length - 1;
+  await ensureTransactionRows(endRow);
+  await sheets().spreadsheets.values.update({
+    spreadsheetId: sheetId(),
+    range: `TRANSAKSI!A${startRow}:K${endRow}`,
+    valueInputOption: "RAW",
+    requestBody: { values },
+  });
+  await formatDateColumn(startRow, endRow);
 
   invalidateSheetsCache();
 }
