@@ -513,7 +513,7 @@ export function TransactionTable({
                     className="cursor-pointer border-b border-line/70 text-[12px] transition-colors last:border-0 hover:bg-surface-2/60"
                   >
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-muted">
-                      {formatDate(tx.tanggal, "dd-MMM-yyyy")}
+                      {formatDate(tx.tanggal, "d-MMM-yyyy")}
                     </td>
                     <td className="max-w-[280px] px-3 py-3">
                       <p className="truncate text-ink">{tx.namaItem}</p>
@@ -589,7 +589,7 @@ export function TransactionTable({
                   {selected.namaItem}
                 </h3>
                 <p className="mt-0.5 font-mono text-[11px] text-muted">
-                  {selected.code} · {formatDate(selected.tanggal, "dd-MMM-yyyy")}
+                  {selected.code} · {formatDate(selected.tanggal, "d-MMM-yyyy")}
                 </p>
               </div>
               <button

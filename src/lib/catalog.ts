@@ -24,14 +24,22 @@ function ledgerStockByCode(transactions: Transaction[]) {
 }
 
 function lastIssuedByCode(transactions: Transaction[]) {
-  const map: Record<string, string | null> = {};
-  // Transactions arrive newest-input first: the first PO-bearing KELUAR wins.
+  const latest = new Map<string, { tanggal: string; po: string }>();
+
+  // Use the latest KELUAR date, not sheet row order. Rows can be inserted or
+  // moved in the middle of the sheet; the newest input row is not necessarily
+  // the most recent transaction date.
   for (const tx of transactions) {
-    if (tx.status === "KELUAR" && tx.code && tx.po && map[tx.code] === undefined) {
-      map[tx.code] = tx.po;
+    if (tx.status !== "KELUAR" || !tx.code || !tx.po) continue;
+    const current = latest.get(tx.code);
+    if (!current || tx.tanggal > current.tanggal) {
+      latest.set(tx.code, { tanggal: tx.tanggal, po: tx.po });
     }
   }
-  return map;
+
+  return Object.fromEntries(
+    Array.from(latest, ([code, value]) => [code, value.po]),
+  ) as Record<string, string | null>;
 }
 
 /**

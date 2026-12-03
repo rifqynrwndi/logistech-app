@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { id as localeId } from "date-fns/locale";
+import { enGB, id as localeId } from "date-fns/locale";
 
 export function formatNumber(value: number | null | undefined, maximumFractionDigits = 3) {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
@@ -13,8 +13,8 @@ export function parseISODate(iso: string) {
   return new Date(year, (month ?? 1) - 1, day ?? 1);
 }
 
-export function formatDate(iso: string, pattern = "dd-MMM-yyyy") {
-  return format(parseISODate(iso), pattern, { locale: localeId });
+export function formatDate(iso: string, pattern = "d-MMM-yyyy") {
+  return format(parseISODate(iso), pattern, { locale: enGB });
 }
 
 export function formatDateLong(iso: string) {

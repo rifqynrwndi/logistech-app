@@ -28,7 +28,7 @@ export default async function DashboardPage() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs text-muted">{formatDate(today, "dd-MMM-yyyy")}</p>
+          <p className="text-xs text-muted">{formatDate(today, "d-MMM-yyyy")}</p>
           <h2 className="mt-1 text-3xl font-semibold tracking-[-0.03em] text-ink">
             Dashboard
           </h2>
@@ -322,7 +322,7 @@ export default async function DashboardPage() {
                   className="border-b border-line/70 text-[12px] last:border-0"
                 >
                   <td className="whitespace-nowrap px-5 py-3 font-mono text-[11px] text-muted">
-                    {formatDate(tx.tanggal, "dd-MMM-yyyy")}
+                    {formatDate(tx.tanggal, "d-MMM-yyyy")}
                   </td>
                   <td className="px-3 py-3">
                     <StatusBadge status={tx.status} />

@@ -208,7 +208,7 @@ async function formatDateColumn(startRow: number, endRow: number) {
             },
             cell: {
               userEnteredFormat: {
-                numberFormat: { type: "DATE", pattern: "dd-mmm-yyyy" },
+                numberFormat: { type: "DATE", pattern: "d-mmm-yyyy" },
               },
             },
             fields: "userEnteredFormat.numberFormat",
