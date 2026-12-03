@@ -193,24 +193,30 @@ export async function readSheetStockItems(): Promise<ItemWithStock[]> {
 
 async function formatDateColumn(startRow: number, endRow: number) {
   const targetSheetId = await getTransactionSheetId();
+  const rows = Array.from({ length: endRow - startRow + 1 }, () => ({
+    values: [
+      {
+        userEnteredFormat: {
+          numberFormat: { type: "DATE", pattern: "d-mmm-yyyy" },
+        },
+      },
+    ],
+  }));
+
+  // updateCells is used instead of repeatCell: repeatCell is ignored for some
+  // cells inside filtered/table ranges in the production sheet.
   await sheets().spreadsheets.batchUpdate({
     spreadsheetId: sheetId(),
     requestBody: {
       requests: [
         {
-          repeatCell: {
-            range: {
+          updateCells: {
+            start: {
               sheetId: targetSheetId,
-              startRowIndex: startRow - 1,
-              endRowIndex: endRow,
-              startColumnIndex: 1,
-              endColumnIndex: 2,
+              rowIndex: startRow - 1,
+              columnIndex: 1,
             },
-            cell: {
-              userEnteredFormat: {
-                numberFormat: { type: "DATE", pattern: "d-mmm-yyyy" },
-              },
-            },
+            rows,
             fields: "userEnteredFormat.numberFormat",
           },
         },
