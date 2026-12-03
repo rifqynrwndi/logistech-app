@@ -82,10 +82,10 @@ export async function readSheetTransactions(force = false): Promise<Transaction[
     if (transaction) transactions.push(transaction);
   });
 
-  // Sheet rows are append-only, so the last row is the newest input.
-  // Reverse instead of sorting by transaction date: backdated input must
-  // still appear above older rows.
-  transactions.reverse();
+  // The production sheet is not strictly append-only (rows may be sorted,
+  // inserted, or moved). Always present the newest transaction date first;
+  // stable sort keeps sheet order for ties.
+  transactions.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
   transactionCache = { at: Date.now(), rows: transactions };
   return transactions;
