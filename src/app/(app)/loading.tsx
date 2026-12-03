@@ -2,7 +2,7 @@ export default function Loading() {
   return (
     <div
       aria-busy="true"
-      aria-label="Memuat halaman"
+      aria-label="Memuat dashboard"
       className="animate-pulse space-y-6"
     >
       <div className="space-y-2">
