@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { saveTransactions, type SaveRowInput } from "@/app/actions";
 import { SelectMenu } from "@/components/select-menu";
 import { cn } from "@/lib/cn";
-import { formatDate, formatNumber } from "@/lib/format";
-import { encodeNote } from "@/lib/note";
+import { formatNumber } from "@/lib/format";
+import { encodeMasukNote } from "@/lib/masuk";
 import { convertToBase, getUnitOptions } from "@/lib/po";
 import type { ItemWithStock, PoBalance } from "@/lib/types";
 
@@ -20,6 +20,8 @@ interface MasukLine {
   unit: string;
   po: string;
   supplier: string;
+  note: string;
+  overPo: string;
 }
 
 interface MasukFormProps {
@@ -47,6 +49,8 @@ function makeLine(key = "line-initial"): MasukLine {
     unit: "pcs",
     po: "",
     supplier: "",
+    note: "",
+    overPo: "",
   };
 }
 
@@ -61,8 +65,6 @@ export function MasukForm({
   const router = useRouter();
   const [tanggal, setTanggal] = useState(today);
   const [tujuan, setTujuan] = useState("Gudang Logistik");
-  const [backdateWarningDismissed, setBackdateWarningDismissed] = useState(false);
-  const [note, setNote] = useState("");
   const [lines, setLines] = useState<MasukLine[]>(() => [makeLine("line-initial")]);
   const [pending, startTransition] = useTransition();
 
@@ -98,6 +100,7 @@ export function MasukForm({
       itemLabel: label,
       code: item?.code ?? "",
       unit: item?.unit ?? "pcs",
+      overPo: "",
     });
   }
 
@@ -135,7 +138,8 @@ export function MasukForm({
       Number.isFinite(qty) &&
       qty > 0 &&
       /^\d{9}$/.test(line.po) &&
-      line.supplier.trim().length > 0
+      line.supplier.trim().length > 0 &&
+      (!line.overPo || /^\d{9}$/.test(line.overPo))
     );
   });
 
@@ -159,13 +163,6 @@ export function MasukForm({
     for (const line of filled) {
       const item = items.find((candidate) => candidate.code === line.code);
       if (!item) continue;
-      const noteParts = [note];
-      if (
-        line.supplier.trim() &&
-        !knownSupplierKeys.has(line.supplier.trim().toLowerCase())
-      ) {
-        noteParts.push(`Supplier: ${line.supplier.trim()}`);
-      }
       rows.push({
         code: line.code,
         qty: convertToBase(item, Number(line.qty), line.unit),
@@ -173,9 +170,12 @@ export function MasukForm({
         supplier: line.supplier,
         status: "MASUK",
         tujuan,
-        keterangan: encodeNote({
+        keterangan: encodeMasukNote({
           petugas,
-          note: noteParts.filter(Boolean).join(" · "),
+          note: line.note,
+          overPo: line.overPo,
+          supplier: line.supplier,
+          knownSupplierKeys,
           tanggal,
           today,
         }),
@@ -188,7 +188,6 @@ export function MasukForm({
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi masuk tersimpan.`);
         setLines([makeLine("line-initial")]);
-        setNote("");
         router.refresh();
       } else {
         toast.error(result.error ?? "Gagal menyimpan transaksi masuk.");
@@ -223,11 +222,7 @@ export function MasukForm({
             <input
               type="date"
               value={tanggal}
-              onChange={(event) => {
-                const value = event.target.value;
-                setBackdateWarningDismissed(tanggal !== today);
-                setTanggal(value);
-              }}
+              onChange={(event) => setTanggal(event.target.value)}
               className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-[12px] text-ink focus:border-navy"
             />
           </label>
@@ -251,27 +246,6 @@ export function MasukForm({
           </div>
         </div>
 
-        <label className="mt-3 block">
-          <span className="text-[11px] font-medium text-muted">
-            Catatan <span className="font-normal">(opsional)</span>
-          </span>
-          <input
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="Mis. pengiriman parsial"
-            className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-[12px] text-ink placeholder:text-muted focus:border-navy"
-          />
-        </label>
-
-        {tanggal !== today && !backdateWarningDismissed && (
-          <p className="mt-2 rounded-lg border border-amber/20 bg-amber/5 px-3 py-2 text-[11px] text-amber">
-            Tanggal terima lebih awal. Keterangan akan ditambah{" "}
-            <span className="font-mono">
-              (Dialihkan dari {formatDate(tanggal, "dd/MM/yyyy")})
-            </span>
-            .
-          </p>
-        )}
       </section>
 
       <section className="rounded-xl border border-line bg-surface">
@@ -291,7 +265,7 @@ export function MasukForm({
           role="region"
           aria-label="Tabel penerimaan, geser horizontal"
         >
-          <table className="w-full min-w-[980px] text-left">
+          <table className="w-full min-w-[1220px] text-left">
             <thead>
               <tr className="border-b border-line text-[11px] text-muted">
                 <th className="px-3 py-2.5 font-medium">Item</th>
@@ -299,6 +273,7 @@ export function MasukForm({
                 <th className="px-3 py-2.5 font-medium">Satuan</th>
                 <th className="px-3 py-2.5 font-medium">PO</th>
                 <th className="px-3 py-2.5 font-medium">Supplier</th>
+                <th className="px-3 py-2.5 font-medium">Catatan / Over PO</th>
                 <th className="w-10 px-2 py-2.5" />
               </tr>
             </thead>
@@ -312,6 +287,15 @@ export function MasukForm({
                   item && Number(line.qty) > 0
                     ? convertToBase(item, Number(line.qty), line.unit)
                     : 0;
+                const overPoOptions = line.code
+                  ? (poByCode[line.code] ?? [])
+                      .filter((balance) => balance.received > 0)
+                      .sort((a, b) => {
+                        if (a.po === line.po) return -1;
+                        if (b.po === line.po) return 1;
+                        return b.lastReceived.localeCompare(a.lastReceived);
+                      })
+                  : [];
                 return (
                   <tr key={line.key} className="border-b border-line/70 align-top last:border-0">
                     <td className="px-3 py-3">
@@ -417,6 +401,35 @@ export function MasukForm({
                             Supplier baru · dicatat di keterangan
                           </p>
                         )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <input
+                        value={line.note}
+                        onChange={(event) =>
+                          updateLine(index, { note: event.target.value })
+                        }
+                        placeholder="Catatan baris (opsional)"
+                        className="h-8 w-full min-w-[200px] rounded-lg border border-line bg-surface px-2 text-[11px] text-ink placeholder:text-muted focus:border-navy"
+                        aria-label={`Catatan baris ${index + 1}`}
+                      />
+                      {overPoOptions.length > 0 && (
+                        <select
+                          value={line.overPo}
+                          onChange={(event) =>
+                            updateLine(index, { overPo: event.target.value })
+                          }
+                          className="mt-1 h-8 w-full min-w-[200px] rounded-lg border border-line bg-surface px-2 text-[11px] text-ink focus:border-navy"
+                          aria-label={`Over dari PO baris ${index + 1}`}
+                        >
+                          <option value="">Tidak over dari PO</option>
+                          {overPoOptions.map((po) => (
+                            <option key={po.po} value={po.po}>
+                              Over dari PO {po.po} · {formatNumber(po.received)}{" "}
+                              {item?.unit}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </td>
                     <td className="px-2 py-3 text-right">
                       <button

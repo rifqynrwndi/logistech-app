@@ -19,7 +19,7 @@ export function encodeNote({
   note,
   tanggal,
   today,
-  includeBackdate = true,
+  includeBackdate = false,
 }: NoteInput) {
   const parts = [petugas.trim()];
   if (note?.trim()) parts.push(`(${note.trim()})`);
