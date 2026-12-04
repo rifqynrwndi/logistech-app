@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { PackageMinus } from "lucide-react";
+import { FileSpreadsheet, PackageMinus } from "lucide-react";
 import { TransactionTable } from "@/components/transaction-table";
 import { getAllTransactions } from "@/lib/data";
+import { todayISO } from "@/lib/format";
 import { encodeTransactions } from "@/lib/transaction-codec";
 
 
@@ -10,6 +11,7 @@ export const metadata = { title: "Transaksi keluar" };
 export default async function KeluarPage() {
   const all = await getAllTransactions();
   const rows = all.filter((tx) => tx.status === "KELUAR");
+  const todayCount = rows.filter((tx) => tx.tanggal === todayISO()).length;
   const payload = encodeTransactions(rows);
   const supplierByPoJson = JSON.stringify(
     Object.fromEntries(
@@ -27,13 +29,34 @@ export default async function KeluarPage() {
             Transaksi keluar
           </h2>
         </div>
-        <Link
-          href="/input/keluar"
-          className="inline-flex h-9 items-center gap-2 rounded-lg bg-navy px-3 text-xs font-medium text-surface transition-colors hover:bg-navy/90"
-        >
-          <PackageMinus className="size-4" strokeWidth={1.75} />
-          Input KELUAR
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {todayCount > 0 ? (
+            <a
+              href="/api/export/keluar"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-surface-2"
+            >
+              <FileSpreadsheet className="size-4" strokeWidth={1.75} />
+              Export nota hari ini
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              title="Belum ada transaksi KELUAR hari ini"
+              className="inline-flex h-9 cursor-not-allowed items-center gap-2 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink opacity-40"
+            >
+              <FileSpreadsheet className="size-4" strokeWidth={1.75} />
+              Export nota hari ini
+            </button>
+          )}
+          <Link
+            href="/input/keluar"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-navy px-3 text-xs font-medium text-surface transition-colors hover:bg-navy/90"
+          >
+            <PackageMinus className="size-4" strokeWidth={1.75} />
+            Input KELUAR
+          </Link>
+        </div>
       </div>
 
       <TransactionTable

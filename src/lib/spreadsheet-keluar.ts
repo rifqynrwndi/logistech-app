@@ -1,0 +1,223 @@
+import ExcelJS from "exceljs";
+import type { NotaSummary } from "./nota";
+
+const FONT = "Times New Roman";
+const THIN = { style: "thin" as const };
+const HEADER_FILL = "FFADACAC";
+
+const border = {
+  top: THIN,
+  left: THIN,
+  bottom: THIN,
+  right: THIN,
+};
+
+function dateSheetName(iso: string) {
+  const [year, month, day] = iso.split("-");
+  return `${day}-${month}-${year}`;
+}
+
+function dateFileLabel(iso: string) {
+  const [year, month, day] = iso.split("-");
+  return `${day}-${month}-${year}`;
+}
+
+function excelDate(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  // Excel stores a date without a timezone; write UTC midnight so the
+  // serialized value stays on the intended calendar day.
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+export function keluarFileName(iso: string) {
+  return `NOTA-KELUAR-${dateFileLabel(iso)}.xlsx`;
+}
+
+export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Logistech";
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet(dateSheetName(dateISO), {
+    properties: { defaultRowHeight: 22.5 },
+    pageSetup: {
+      paperSize: 9,
+      orientation: "portrait",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: {
+        left: 0.25,
+        right: 0.25,
+        top: 0.75,
+        bottom: 0.75,
+        header: 0.3,
+        footer: 0.3,
+      },
+    },
+  });
+
+  const longestItem = rows.reduce(
+    (longest, row) => Math.max(longest, row.namaItem.length),
+    0,
+  );
+  const itemWidth = Math.min(
+    130,
+    Math.max(60.14, Math.round((longestItem * 1.2 + 14) * 100) / 100),
+  );
+  const longestTujuan = rows.reduce(
+    (longest, row) => Math.max(longest, row.tujuan.length),
+    0,
+  );
+  const noteWidth = Math.min(
+    60,
+    Math.max(31.71, Math.round((longestTujuan * 1.2 + 12) * 100) / 100),
+  );
+
+  sheet.getColumn("A").width = 5.43;
+  sheet.getColumn("B").width = 16.71;
+  sheet.getColumn("C").width = itemWidth;
+  sheet.getColumn("D").width = 18.43;
+  sheet.getColumn("E").width = 15;
+  sheet.getColumn("F").width = noteWidth;
+
+  sheet.mergeCells("A1:C1");
+  sheet.mergeCells("A2:C2");
+  sheet.mergeCells("A5:F5");
+
+  const titleFont = { name: FONT, size: 18, bold: true };
+  const bodyFont = { name: FONT, size: 16 };
+  const headerFont = { name: FONT, size: 16, bold: true };
+  const footerFont = { name: FONT, size: 12 };
+
+  sheet.getCell("A1").value = "PT.SUMBER KALIMANTAN ABADI   ";
+  sheet.getCell("A1").font = titleFont;
+  sheet.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
+
+  sheet.getCell("A2").value = "TARAKAN";
+  sheet.getCell("A2").font = titleFont;
+  sheet.getCell("A2").alignment = { horizontal: "left", vertical: "middle" };
+
+  sheet.getCell("A5").value = "PENGELUARAN MATERIAL";
+  sheet.getCell("A5").font = titleFont;
+  sheet.getCell("A5").alignment = { horizontal: "center", vertical: "middle" };
+
+  for (const rowNumber of [1, 2, 3, 4]) {
+    sheet.getRow(rowNumber).height = 23.25;
+  }
+  for (const rowNumber of [6, 7]) {
+    sheet.getRow(rowNumber).height = 12.75;
+  }
+
+  const headers = [
+    "NO",
+    "TANGGAL",
+    "JENIS MATERIAL",
+    "KODE",
+    "JUMLAH",
+    "KETERANGAN ",
+  ];
+  const headerAlignments: Array<"center" | "left"> = [
+    "center",
+    "center",
+    "left",
+    "center",
+    "center",
+    "left",
+  ];
+
+  headers.forEach((value, index) => {
+    const cell = sheet.getCell(8, index + 1);
+    cell.value = value;
+    cell.font = headerFont;
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: HEADER_FILL },
+    };
+    cell.border = border;
+    cell.alignment = {
+      horizontal: headerAlignments[index],
+      vertical: "middle",
+    };
+  });
+  sheet.getRow(8).height = 30;
+
+  const firstDataRow = 9;
+  rows.forEach((row, index) => {
+    const rowNumber = firstDataRow + index;
+    const sheetRow = sheet.getRow(rowNumber);
+    sheetRow.height = 30;
+
+    const values: Array<string | number | Date> = [
+      index + 1,
+      excelDate(row.tanggal),
+      row.namaItem,
+      row.code,
+      row.jumlah,
+      row.tujuan,
+    ];
+
+    values.forEach((value, columnIndex) => {
+      const cell = sheet.getCell(rowNumber, columnIndex + 1);
+      cell.value = value;
+      cell.font = bodyFont;
+      cell.border = border;
+      cell.alignment = {
+        horizontal:
+          columnIndex === 0 ||
+          columnIndex === 1 ||
+          columnIndex === 3 ||
+          columnIndex === 4
+            ? "center"
+            : "left",
+        vertical: "middle",
+        wrapText: columnIndex > 0,
+      };
+    });
+
+    sheet.getCell(rowNumber, 2).numFmt = "d-mmm-yy";
+  });
+
+  const lastDataRow = firstDataRow + rows.length - 1;
+  const signatureRow = lastDataRow + 3;
+  const tickRow = lastDataRow + 7;
+  const divisionRow = lastDataRow + 8;
+
+  for (let rowNumber = lastDataRow + 1; rowNumber <= divisionRow; rowNumber += 1) {
+    sheet.getRow(rowNumber).height = 15.75;
+  }
+
+  const signatureLeft = sheet.getCell(signatureRow, 3);
+  signatureLeft.value = "Diterima oleh,";
+  signatureLeft.font = footerFont;
+  signatureLeft.alignment = { horizontal: "left", vertical: "middle" };
+
+  const signatureRight = sheet.getCell(signatureRow, 6);
+  signatureRight.value = "Diserahkan oleh,";
+  signatureRight.font = footerFont;
+  signatureRight.alignment = { horizontal: "left", vertical: "middle" };
+
+  const tick = sheet.getCell(tickRow, 5);
+  tick.value = "`";
+  tick.font = footerFont;
+  tick.alignment = { horizontal: "center", vertical: "middle" };
+
+  const divisionLeft = sheet.getCell(divisionRow, 3);
+  divisionLeft.value = "Divisi :";
+  divisionLeft.font = footerFont;
+  divisionLeft.alignment = { horizontal: "left", vertical: "middle" };
+
+  const divisionRight = sheet.getCell(divisionRow, 6);
+  divisionRight.value = " Divisi : LOGISTIK";
+  divisionRight.font = footerFont;
+  divisionRight.alignment = { horizontal: "left", vertical: "middle" };
+
+  return workbook;
+}
+
+export async function renderKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
+  const workbook = buildKeluarWorkbook(rows, dateISO);
+  const buffer = await workbook.xlsx.writeBuffer();
+  return new Uint8Array(buffer);
+}
