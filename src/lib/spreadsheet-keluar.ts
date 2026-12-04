@@ -3,7 +3,9 @@ import type { NotaSummary } from "./nota";
 
 const FONT = "Times New Roman";
 const THIN = { style: "thin" as const };
-const HEADER_FILL = "FFADACAC";
+const HEADER_FILL = "FFAEAAAA";
+const SIGNATURE_LINE_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAGQAAAABCAYAAAAo2wu9AAAAEklEQVR4nGNkYGD4zzAKBg0AAI6kAQHm7oHhAAAAAElFTkSuQmCC";
 
 const border = {
   top: THIN,
@@ -39,7 +41,8 @@ export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet(dateSheetName(dateISO), {
-    properties: { defaultRowHeight: 22.5 },
+    properties: { defaultRowHeight: 22.5, dyDescent: 0.2 },
+    views: [{}],
     pageSetup: {
       paperSize: 9,
       orientation: "portrait",
@@ -92,7 +95,7 @@ export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
 
   sheet.getCell("A1").value = "PT.SUMBER KALIMANTAN ABADI   ";
   sheet.getCell("A1").font = titleFont;
-  sheet.getCell("A1").alignment = { horizontal: "center", vertical: "middle" };
+  sheet.getCell("A1").alignment = { horizontal: "left", vertical: "middle" };
 
   sheet.getCell("A2").value = "TARAKAN";
   sheet.getCell("A2").font = titleFont;
@@ -100,6 +103,7 @@ export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
 
   sheet.getCell("A5").value = "PENGELUARAN MATERIAL";
   sheet.getCell("A5").font = titleFont;
+  sheet.getCell("A5").numFmt = "0%";
   sheet.getCell("A5").alignment = { horizontal: "center", vertical: "middle" };
 
   for (const rowNumber of [1, 2, 3, 4]) {
@@ -130,6 +134,7 @@ export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
     const cell = sheet.getCell(8, index + 1);
     cell.value = value;
     cell.font = headerFont;
+    cell.numFmt = "0%";
     cell.fill = {
       type: "pattern",
       pattern: "solid",
@@ -212,6 +217,26 @@ export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
   divisionRight.value = " Divisi : LOGISTIK";
   divisionRight.font = footerFont;
   divisionRight.alignment = { horizontal: "left", vertical: "middle" };
+
+  // The reference sheet draws short signature lines above the division row.
+  const lineImageId = workbook.addImage({
+    base64: SIGNATURE_LINE_BASE64,
+    extension: "png",
+  });
+  const lineAnchor = (column: number) =>
+    ({
+      nativeCol: column,
+      nativeColOff: 28575,
+      nativeRow: tickRow - 1,
+      nativeRowOff: 180975,
+    }) as unknown as { col: number; row: number };
+
+  for (const column of [2, 5]) {
+    sheet.addImage(lineImageId, {
+      tl: lineAnchor(column),
+      ext: { width: 86, height: 1 },
+    });
+  }
 
   return workbook;
 }
