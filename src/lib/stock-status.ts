@@ -9,6 +9,7 @@ export interface StockStatus {
 
 export function stockStatusOf(row: StockRow): StockStatus {
   if (row.balance < 0) return { key: "minus", label: "Minus" };
+  if (row.balance === 0) return { key: "zero", label: "Habis" };
 
   if (row.kind === "item") {
     if (row.minStock !== null && row.balance < row.minStock) {
@@ -17,6 +18,5 @@ export function stockStatusOf(row: StockRow): StockStatus {
     return { key: "safe", label: "Aman" };
   }
 
-  if (row.balance === 0) return { key: "zero", label: "Habis" };
   return { key: "available", label: "Ada stok" };
 }

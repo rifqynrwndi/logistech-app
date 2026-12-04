@@ -35,9 +35,11 @@ export function itemMatchesStatus(
   const belowMin = item.minStock !== null && item.balance < item.minStock;
 
   if (filter === "minus") return negative;
-  if (filter === "below-min") return !negative && belowMin;
+  if (filter === "below-min") {
+    return !negative && item.balance > 0 && belowMin;
+  }
   if (filter === "zero") return item.balance === 0;
-  return !negative && !belowMin;
+  return !negative && item.balance > 0 && !belowMin;
 }
 
 export function poMatchesStatus(
@@ -50,7 +52,7 @@ export function poMatchesStatus(
     (row) => row.minStock !== null && row.balance < row.minStock,
   );
   if (filter === "minus") return total.balance < 0;
-  if (filter === "below-min") return total.balance >= 0 && belowMin;
+  if (filter === "below-min") return total.balance > 0 && belowMin;
   if (filter === "zero") return total.balance === 0;
   return total.balance > 0 && !belowMin;
 }
