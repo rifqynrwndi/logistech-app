@@ -64,9 +64,12 @@ export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
     (longest, row) => Math.max(longest, row.namaItem.length),
     0,
   );
+  // Excel column width is not the same as character count: Times New Roman
+  // 16 needs roughly 1.65 width units per character. Give each daily sheet
+  // enough room for its longest item so names do not wrap.
   const itemWidth = Math.min(
-    130,
-    Math.max(60.14, Math.round((longestItem * 1.2 + 14) * 100) / 100),
+    160,
+    Math.max(60.14, Math.round((longestItem * 1.65 + 2) * 100) / 100),
   );
   const longestTujuan = rows.reduce(
     (longest, row) => Math.max(longest, row.tujuan.length),
@@ -101,7 +104,7 @@ export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
   sheet.getCell("A2").font = titleFont;
   sheet.getCell("A2").alignment = { horizontal: "left", vertical: "middle" };
 
-  sheet.getCell("A5").value = "PENGELUARAN MATERIAL";
+  sheet.getCell("A5").value = "PENERIMAAN MATERIAL";
   sheet.getCell("A5").font = titleFont;
   sheet.getCell("A5").numFmt = "0%";
   sheet.getCell("A5").alignment = { horizontal: "center", vertical: "middle" };
