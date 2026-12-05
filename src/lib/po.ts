@@ -15,6 +15,63 @@ function sortBalances(balances: PoBalance[]) {
   });
 }
 
+const OVER_PO_PATTERN = /OVER\s+DARI(?:\s+PO)?\s*(\d{6,9})/i;
+
+/**
+ * A MASUK row can physically belong to an older PO even when it was entered
+ * under a newer PO number. The note "OVER DARI PO ..." says where that stock
+ * really belongs, so stock-by-PO must count it there.
+ */
+export function stockPoOf(transaction: Transaction) {
+  if (transaction.status === "MASUK") {
+    const match = transaction.keterangan.match(OVER_PO_PATTERN);
+    if (match) return match[1];
+  }
+  return transaction.po;
+}
+
+function addToPoBalance(
+  byPo: Map<string, PoBalance>,
+  transaction: Transaction,
+) {
+  const po = stockPoOf(transaction);
+  if (!po) return;
+
+  const reassigned = po !== transaction.po;
+  const current = byPo.get(po) ?? {
+    itemCode: transaction.code,
+    po,
+    supplier: transaction.supplier ?? "—",
+    received: 0,
+    issued: 0,
+    balance: 0,
+    firstReceived: transaction.tanggal,
+    lastReceived: transaction.tanggal,
+  };
+
+  if (transaction.status === "MASUK") {
+    current.received += transaction.jumlah;
+    if (transaction.tanggal < current.firstReceived) {
+      current.firstReceived = transaction.tanggal;
+    }
+    if (transaction.tanggal > current.lastReceived) {
+      current.lastReceived = transaction.tanggal;
+    }
+  } else {
+    current.issued += transaction.jumlah;
+  }
+
+  if (
+    transaction.supplier &&
+    (!reassigned || current.supplier === "—")
+  ) {
+    current.supplier = transaction.supplier;
+  }
+
+  current.balance = current.received - current.issued;
+  byPo.set(po, current);
+}
+
 export function computePoBalancesFromRows(
   rows: Transaction[],
   code: string,
@@ -22,30 +79,8 @@ export function computePoBalancesFromRows(
   const byPo = new Map<string, PoBalance>();
 
   for (const tx of rows) {
-    if (tx.code !== code || !tx.po) continue;
-
-    const current = byPo.get(tx.po) ?? {
-      itemCode: code,
-      po: tx.po,
-      supplier: tx.supplier ?? "—",
-      received: 0,
-      issued: 0,
-      balance: 0,
-      firstReceived: tx.tanggal,
-      lastReceived: tx.tanggal,
-    };
-
-    if (tx.status === "MASUK") {
-      current.received += tx.jumlah;
-      if (tx.tanggal < current.firstReceived) current.firstReceived = tx.tanggal;
-      if (tx.tanggal > current.lastReceived) current.lastReceived = tx.tanggal;
-    } else {
-      current.issued += tx.jumlah;
-    }
-
-    if (tx.supplier) current.supplier = tx.supplier;
-    current.balance = current.received - current.issued;
-    byPo.set(tx.po, current);
+    if (tx.code !== code) continue;
+    addToPoBalance(byPo, tx);
   }
 
   return sortBalances(Array.from(byPo.values()));
@@ -67,34 +102,13 @@ export function computeAllPoBalances(
   const byCode = new Map<string, Map<string, PoBalance>>();
 
   for (const tx of transactions) {
-    if (!tx.code || !tx.po) continue;
+    if (!tx.code) continue;
     let byPo = byCode.get(tx.code);
     if (!byPo) {
       byPo = new Map();
       byCode.set(tx.code, byPo);
     }
-
-    const current = byPo.get(tx.po) ?? {
-      itemCode: tx.code,
-      po: tx.po,
-      supplier: tx.supplier ?? "—",
-      received: 0,
-      issued: 0,
-      balance: 0,
-      firstReceived: tx.tanggal,
-      lastReceived: tx.tanggal,
-    };
-
-    if (tx.status === "MASUK") {
-      current.received += tx.jumlah;
-      if (tx.tanggal < current.firstReceived) current.firstReceived = tx.tanggal;
-      if (tx.tanggal > current.lastReceived) current.lastReceived = tx.tanggal;
-    } else {
-      current.issued += tx.jumlah;
-    }
-    if (tx.supplier) current.supplier = tx.supplier;
-    current.balance = current.received - current.issued;
-    byPo.set(tx.po, current);
+    addToPoBalance(byPo, tx);
   }
 
   const result = new Map<string, PoBalance[]>();
@@ -224,11 +238,28 @@ export function buildStockRows(
     for (const tx of itemTxs) {
       if (tx.status === "MASUK") {
         received += tx.jumlah;
-        if (!tx.po) noPoReceived += tx.jumlah;
+        if (!stockPoOf(tx)) noPoReceived += tx.jumlah;
       } else {
         issued += tx.jumlah;
-        if (!tx.po) noPoIssued += tx.jumlah;
+        if (!stockPoOf(tx)) noPoIssued += tx.jumlah;
       }
+    }
+
+    const receiptDates = new Map<
+      string,
+      { first: string; last: string }
+    >();
+    for (const tx of itemTxs) {
+      if (tx.status !== "MASUK") continue;
+      const po = stockPoOf(tx);
+      if (!po) continue;
+      const current = receiptDates.get(po);
+      if (!current) {
+        receiptDates.set(po, { first: tx.tanggal, last: tx.tanggal });
+        continue;
+      }
+      if (tx.tanggal < current.first) current.first = tx.tanggal;
+      if (tx.tanggal > current.last) current.last = tx.tanggal;
     }
 
     rows.push({
@@ -243,10 +274,13 @@ export function buildStockRows(
       minStock: item.minStock,
       unit: item.unit,
       kind: "item",
+      firstReceived: null,
+      lastReceived: null,
     });
 
     const balances = computePoBalancesFromRows(itemTxs, item.code);
     for (const po of balances) {
+      const receipt = receiptDates.get(po.po);
       rows.push({
         key: `po:${item.code}:${po.po}`,
         itemCode: item.code,
@@ -259,6 +293,8 @@ export function buildStockRows(
         minStock: item.minStock,
         unit: item.unit,
         kind: "po",
+        firstReceived: receipt?.first ?? null,
+        lastReceived: receipt?.last ?? null,
       });
     }
 
@@ -275,6 +311,8 @@ export function buildStockRows(
         minStock: item.minStock,
         unit: item.unit,
         kind: "no-po",
+        firstReceived: null,
+        lastReceived: null,
       });
     }
   }

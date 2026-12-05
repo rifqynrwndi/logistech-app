@@ -62,6 +62,8 @@ export interface StockRow {
   minStock: number | null;
   unit: string;
   kind: "item" | "po" | "no-po";
+  firstReceived: string | null;
+  lastReceived: string | null;
 }
 
 export interface DashboardData {

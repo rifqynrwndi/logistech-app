@@ -13,7 +13,7 @@ import {
   type StockStatusFilter,
 } from "@/lib/stock-view";
 import { paginate } from "@/lib/table-state";
-import { formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import type { StockRow } from "@/lib/types";
 
 type GroupMode = "item" | "po";
@@ -30,6 +30,26 @@ function stateOf(row: StockRow) {
           ? { dot: "bg-muted", text: "text-muted" }
           : { dot: "bg-green", text: "text-muted" };
   return { ...status, ...tone };
+}
+
+function ReceivedDate({
+  first,
+  last,
+}: {
+  first: string | null;
+  last: string | null;
+}) {
+  if (!first) return <span className="text-muted">—</span>;
+
+  const start = formatDate(first, "d-MMM-yyyy");
+  const end = last && last !== first ? formatDate(last, "d-MMM-yyyy") : null;
+  const label = end ? `${start} – ${end}` : start;
+
+  return (
+    <span className="whitespace-nowrap text-[11px] text-muted" title={label}>
+      {label}
+    </span>
+  );
 }
 
 function BalanceMeter({
@@ -277,13 +297,14 @@ export function StockExplorer({
         role="region"
         aria-label="Tabel stok, geser horizontal"
       >
-        <table className="w-full min-w-[940px] text-left">
+        <table className="w-full min-w-[1120px] text-left">
           <thead>
             <tr className="border-b border-line text-[11px] text-muted">
               <th className="px-4 py-2.5 font-medium">
                 {groupBy === "item" ? "Item / PO" : "PO / Item"}
               </th>
               <th className="px-3 py-2.5 font-medium">Supplier</th>
+              <th className="px-3 py-2.5 font-medium">Tanggal masuk</th>
               <th className="px-3 py-2.5 text-right font-medium">Diterima</th>
               <th className="px-3 py-2.5 text-right font-medium">Keluar</th>
               <th className="px-3 py-2.5 text-right font-medium">Sisa</th>
@@ -295,7 +316,7 @@ export function StockExplorer({
             {groupBy === "item" ? (
               visibleItemGroups.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-sm text-muted">
+                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-muted">
                     Tidak ada item yang cocok.
                   </td>
                 </tr>
@@ -317,7 +338,7 @@ export function StockExplorer({
               )
             ) : visiblePoGroups.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-sm text-muted">
+                <td colSpan={8} className="px-4 py-12 text-center text-sm text-muted">
                   Tidak ada PO yang cocok.
                 </td>
               </tr>
@@ -404,6 +425,9 @@ function ItemGroupRows({
           </button>
         </td>
         <td className="px-3 py-3 text-muted">—</td>
+        <td className="px-3 py-3">
+          <ReceivedDate first={item.firstReceived} last={item.lastReceived} />
+        </td>
         <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-[11px] tabular-nums text-muted">
           {formatNumber(item.received)}
         </td>
@@ -434,6 +458,12 @@ function ItemGroupRows({
                 </span>
               </td>
               <td className="px-3 py-2.5 text-muted">{child.supplier ?? "—"}</td>
+              <td className="px-3 py-2.5">
+                <ReceivedDate
+                  first={child.firstReceived}
+                  last={child.lastReceived}
+                />
+              </td>
               <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-muted">
                 {formatNumber(child.received)}
               </td>
@@ -468,6 +498,11 @@ function PoGroupRows({
   total: { received: number; issued: number; balance: number };
   state: { label: string; dot: string; text: string };
 }) {
+  const dates = group.rows
+    .flatMap((row) => [row.firstReceived, row.lastReceived])
+    .filter((value): value is string => Boolean(value))
+    .sort();
+
   return (
     <>
       <tr className="border-b border-line/70 bg-surface-2/40 text-[12px]">
@@ -478,6 +513,12 @@ function PoGroupRows({
           </span>
         </td>
         <td className="px-3 py-3 text-muted">{group.supplier}</td>
+        <td className="px-3 py-3">
+          <ReceivedDate
+            first={dates[0] ?? null}
+            last={dates.at(-1) ?? null}
+          />
+        </td>
         <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-[11px] tabular-nums text-muted">
           {formatNumber(total.received)}
         </td>
@@ -506,6 +547,9 @@ function PoGroupRows({
               <span className="font-mono text-[11px] text-muted">{row.itemCode}</span>
             </td>
             <td className="px-3 py-2.5 text-muted">{row.supplier ?? "—"}</td>
+            <td className="px-3 py-2.5">
+              <ReceivedDate first={row.firstReceived} last={row.lastReceived} />
+            </td>
             <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-muted">
               {formatNumber(row.received)}
             </td>
