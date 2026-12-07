@@ -34,10 +34,9 @@ function addToPoBalance(
   byPo: Map<string, PoBalance>,
   transaction: Transaction,
 ) {
-  const po = stockPoOf(transaction);
-  if (!po) return;
+  const po = stockPoOf(transaction) ?? "";
 
-  const reassigned = po !== transaction.po;
+  const reassigned = po !== (transaction.po ?? "");
   const current = byPo.get(po) ?? {
     itemCode: transaction.code,
     po,
@@ -76,14 +75,9 @@ export function computePoBalancesFromRows(
   rows: Transaction[],
   code: string,
 ): PoBalance[] {
-  const byPo = new Map<string, PoBalance>();
-
-  for (const tx of rows) {
-    if (tx.code !== code) continue;
-    addToPoBalance(byPo, tx);
-  }
-
-  return sortBalances(Array.from(byPo.values()));
+  return computeNettedBuckets(rows, code).filter(
+    (balance) => balance.po !== "",
+  );
 }
 
 export function computePoBalances(
@@ -113,7 +107,12 @@ export function computeAllPoBalances(
 
   const result = new Map<string, PoBalance[]>();
   for (const [code, byPo] of byCode) {
-    result.set(code, sortBalances(Array.from(byPo.values())));
+    result.set(
+      code,
+      netPoBalances(Array.from(byPo.values())).filter(
+        (balance) => balance.po !== "",
+      ),
+    );
   }
   return result;
 }
@@ -123,6 +122,54 @@ function compareOldestFirst(a: PoBalance, b: PoBalance) {
     return a.firstReceived.localeCompare(b.firstReceived);
   }
   return a.po.localeCompare(b.po);
+}
+
+/**
+ * Cover negative PO balances with positive stock from the oldest POs first.
+ * This is only a read model: no transaction rows are changed. It is skipped
+ * when the item itself is short, because then the minus is real.
+ */
+function netPoBalances(balances: PoBalance[]) {
+  const total = balances.reduce((sum, balance) => sum + balance.balance, 0);
+  if (total < 0) return sortBalances(balances);
+
+  const positives = balances
+    .filter((balance) => balance.balance > 0)
+    .sort(compareOldestFirst);
+  const negatives = balances.filter((balance) => balance.balance < 0);
+
+  let positiveIndex = 0;
+  for (const negative of negatives) {
+    let need = -negative.balance;
+
+    while (need > 0 && positiveIndex < positives.length) {
+      const positive = positives[positiveIndex];
+      const taken = Math.min(need, positive.balance);
+      if (taken <= 0) {
+        positiveIndex += 1;
+        continue;
+      }
+
+      positive.balance -= taken;
+      positive.issued += taken;
+      negative.balance += taken;
+      negative.issued -= taken;
+      need -= taken;
+
+      if (positive.balance <= 0) positiveIndex += 1;
+    }
+  }
+
+  return sortBalances(balances);
+}
+
+function computeNettedBuckets(rows: Transaction[], code: string) {
+  const byPo = new Map<string, PoBalance>();
+  for (const tx of rows) {
+    if (tx.code !== code) continue;
+    addToPoBalance(byPo, tx);
+  }
+  return netPoBalances(Array.from(byPo.values()));
 }
 
 /**
@@ -232,16 +279,12 @@ export function buildStockRows(
 
     let received = 0;
     let issued = 0;
-    let noPoReceived = 0;
-    let noPoIssued = 0;
 
     for (const tx of itemTxs) {
       if (tx.status === "MASUK") {
         received += tx.jumlah;
-        if (!stockPoOf(tx)) noPoReceived += tx.jumlah;
       } else {
         issued += tx.jumlah;
-        if (!stockPoOf(tx)) noPoIssued += tx.jumlah;
       }
     }
 
@@ -251,8 +294,7 @@ export function buildStockRows(
     >();
     for (const tx of itemTxs) {
       if (tx.status !== "MASUK") continue;
-      const po = stockPoOf(tx);
-      if (!po) continue;
+      const po = stockPoOf(tx) ?? "";
       const current = receiptDates.get(po);
       if (!current) {
         receiptDates.set(po, { first: tx.tanggal, last: tx.tanggal });
@@ -278,41 +320,43 @@ export function buildStockRows(
       lastReceived: null,
     });
 
-    const balances = computePoBalancesFromRows(itemTxs, item.code);
-    for (const po of balances) {
-      const receipt = receiptDates.get(po.po);
+    const balances = computeNettedBuckets(itemTxs, item.code);
+    for (const balance of balances) {
+      const receipt = receiptDates.get(balance.po);
+
+      if (!balance.po) {
+        rows.push({
+          key: `no-po:${item.code}`,
+          itemCode: item.code,
+          itemName: item.name,
+          po: null,
+          supplier: null,
+          received: balance.received,
+          issued: balance.issued,
+          balance: balance.balance,
+          minStock: item.minStock,
+          unit: item.unit,
+          kind: "no-po",
+          firstReceived: receipt?.first ?? null,
+          lastReceived: receipt?.last ?? null,
+        });
+        continue;
+      }
+
       rows.push({
-        key: `po:${item.code}:${po.po}`,
+        key: `po:${item.code}:${balance.po}`,
         itemCode: item.code,
         itemName: item.name,
-        po: po.po,
-        supplier: po.supplier,
-        received: po.received,
-        issued: po.issued,
-        balance: po.balance,
+        po: balance.po,
+        supplier: balance.supplier,
+        received: balance.received,
+        issued: balance.issued,
+        balance: balance.balance,
         minStock: item.minStock,
         unit: item.unit,
         kind: "po",
         firstReceived: receipt?.first ?? null,
         lastReceived: receipt?.last ?? null,
-      });
-    }
-
-    if (noPoReceived > 0 || noPoIssued > 0) {
-      rows.push({
-        key: `no-po:${item.code}`,
-        itemCode: item.code,
-        itemName: item.name,
-        po: null,
-        supplier: null,
-        received: noPoReceived,
-        issued: noPoIssued,
-        balance: noPoReceived - noPoIssued,
-        minStock: item.minStock,
-        unit: item.unit,
-        kind: "no-po",
-        firstReceived: null,
-        lastReceived: null,
       });
     }
   }
