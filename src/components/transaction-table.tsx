@@ -25,6 +25,7 @@ import {
   getPetugas,
 } from "@/lib/note";
 import { paginate } from "@/lib/table-state";
+import { quantityEquivalents } from "@/lib/units";
 import {
   createDateContext,
   dateOptions,
@@ -66,6 +67,9 @@ export function TransactionTable({
   const [petugas, setPetugas] = useState(initial.filters.petugas);
   const [page, setPage] = useState(initial.page);
   const [selected, setSelected] = useState<Transaction | null>(null);
+  const selectedQuantity = selected
+    ? quantityEquivalents(selected.code, selected.namaItem, selected.jumlah)
+    : null;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
     tanggal: "",
@@ -710,8 +714,22 @@ export function TransactionTable({
                     <div>
                       <dt className="text-[11px] text-muted">Qty</dt>
                       <dd className="mt-0.5 font-mono text-lg tabular-nums text-ink">
-                        {formatNumber(selected.jumlah)}
+                        {formatNumber(selected.jumlah)}{" "}
+                        <span className="text-sm font-normal text-muted">
+                          {selectedQuantity?.baseUnit}
+                        </span>
                       </dd>
+                      {selectedQuantity &&
+                        selectedQuantity.alternatives.length > 0 && (
+                          <dd className="mt-0.5 font-mono text-[11px] text-muted">
+                            {selectedQuantity.alternatives
+                              .map(
+                                (alternative) =>
+                                  `= ${formatNumber(alternative.value)} ${alternative.unit}`,
+                              )
+                              .join(" · ")}
+                          </dd>
+                        )}
                     </div>
                     <div>
                       <dt className="text-[11px] text-muted">PO</dt>

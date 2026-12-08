@@ -5,6 +5,25 @@ const ROLL = (factor: number): UnitOption => ({ unit: "roll", factor });
 const DOS: UnitOption = { unit: "dos", factor: 500 };
 const PASANG: UnitOption = { unit: "pasang", factor: 1 };
 
+export interface QuantityEquivalent {
+  baseUnit: string;
+  alternatives: Array<{ unit: string; value: number }>;
+}
+
+export function quantityEquivalents(
+  code: string,
+  name: string,
+  qty: number,
+): QuantityEquivalent {
+  const rule = unitRules(code, name);
+  const alternatives = rule.units
+    .filter((option) => option.factor > 1 && option.unit !== rule.unit)
+    .map((option) => ({ unit: option.unit, value: qty / option.factor }))
+    .filter((option) => option.value >= 0.1);
+
+  return { baseUnit: rule.unit, alternatives };
+}
+
 export function unitRules(
   code: string,
   name: string,
