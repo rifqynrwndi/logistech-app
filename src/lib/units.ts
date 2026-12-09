@@ -39,6 +39,9 @@ export function unitRules(
   if (code === "B040090008") {
     return { unit: "pcs", units: [PCS, ROLL(500)] };
   }
+  if (code === "B040090004") {
+    return { unit: "pcs", units: [PCS, ROLL(1000)] };
+  }
   if (code === "B040030051") {
     return { unit: "pcs", units: [PCS, ROLL(1332)] };
   }
