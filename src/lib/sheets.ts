@@ -131,6 +131,24 @@ interface CommentsResponse {
   comments?: CommentThread[] | null;
 }
 
+interface CommentColorResponse {
+  sheets?: Array<{
+    data?: Array<{
+      rowData?: Array<{
+        values?: Array<{
+          userEnteredFormat?: {
+            backgroundColor?: {
+              red?: number | null;
+              green?: number | null;
+              blue?: number | null;
+            } | null;
+          } | null;
+        }> | null;
+      }> | null;
+    }> | null;
+  }> | null;
+}
+
 function columnLabel(index: number) {
   if (index < 0) return null;
   let label = "";
@@ -179,7 +197,11 @@ export async function readSheetComments(
     });
   }
 
-  const byTransaction: Record<string, SheetCommentThread[]> = {};
+  const candidates: Array<{
+    transactionId: string;
+    thread: SheetCommentThread;
+    range: string;
+  }> = [];
 
   for (const comment of data.comments ?? []) {
     if (comment.status !== "OPEN") continue;
@@ -192,28 +214,62 @@ export async function readSheetComments(
     const head = comment.headPost;
     if (!head?.content) continue;
 
-    const thread: SheetCommentThread = {
-      id: comment.commentId,
-      content: head.content,
-      author: head.author?.displayName ?? "—",
-      createdTime: head.createTime ?? "",
-      status: "OPEN",
-      quote: comment.plainTextQuote ?? null,
-      column: columnLabel(anchor.column),
-      replies: (comment.replies ?? [])
-        .filter(
-          (reply) => reply.content || reply.commentAction === "RESOLVE",
-        )
-        .map((reply, index) => ({
-          id: reply.postId ?? `${comment.commentId}-${index}`,
-          author: reply.author?.displayName ?? "—",
-          content: reply.content ?? "",
-          createdTime: reply.createTime ?? "",
-          action: reply.commentAction ?? undefined,
-        })),
-    };
+    const column = columnLabel(anchor.column);
+    if (!column) continue;
 
-    (byTransaction[transactionId] ??= []).push(thread);
+    candidates.push({
+      transactionId,
+      range: `TRANSAKSI!${column}${anchor.row + 1}`,
+      thread: {
+        id: comment.commentId,
+        content: head.content,
+        author: head.author?.displayName ?? "—",
+        createdTime: head.createTime ?? "",
+        status: "OPEN",
+        quote: comment.plainTextQuote ?? null,
+        column,
+        replies: (comment.replies ?? [])
+          .filter(
+            (reply) => reply.content || reply.commentAction === "RESOLVE",
+          )
+          .map((reply, index) => ({
+            id: reply.postId ?? `${comment.commentId}-${index}`,
+            author: reply.author?.displayName ?? "—",
+            content: reply.content ?? "",
+            createdTime: reply.createTime ?? "",
+            action: reply.commentAction ?? undefined,
+          })),
+      },
+    });
+  }
+
+  const byTransaction: Record<string, SheetCommentThread[]> = {};
+
+  if (candidates.length > 0) {
+    const colorResult = await sheets().spreadsheets.get({
+      spreadsheetId: sheetId(),
+      ranges: candidates.map((candidate) => candidate.range),
+      includeGridData: true,
+      fields:
+        "sheets.data.rowData.values.userEnteredFormat.backgroundColor",
+    });
+    const colorData =
+      (colorResult.data as unknown as CommentColorResponse).sheets?.[0]
+        ?.data ?? [];
+
+    candidates.forEach((candidate, index) => {
+      const background =
+        colorData[index]?.rowData?.[0]?.values?.[0]?.userEnteredFormat
+          ?.backgroundColor;
+      const yellow =
+        background &&
+        (background.red ?? 0) >= 0.9 &&
+        (background.green ?? 0) >= 0.9 &&
+        (background.blue ?? 0) <= 0.2;
+
+      if (!yellow) return;
+      (byTransaction[candidate.transactionId] ??= []).push(candidate.thread);
+    });
   }
 
   for (const threads of Object.values(byTransaction)) {
