@@ -14,6 +14,7 @@ import {
 } from "@/lib/transaction-codec";
 
 const CACHE_TTL = 20_000;
+const RECENT_COMMENT_DAYS = 7;
 
 let client: ReturnType<typeof google.sheets> | null = null;
 let transactionCache: { at: number; rows: Transaction[] } | null = null;
@@ -102,7 +103,9 @@ interface CommentAnchor {
   range?: {
     sheetId?: number | null;
     startRowIndex?: number | null;
+    endRowIndex?: number | null;
     startColumnIndex?: number | null;
+    endColumnIndex?: number | null;
   } | null;
 }
 
@@ -201,7 +204,10 @@ export async function readSheetComments(
     transactionId: string;
     thread: SheetCommentThread;
     range: string;
+    recent: boolean;
   }> = [];
+  const recentCutoff =
+    Date.now() - RECENT_COMMENT_DAYS * 24 * 60 * 60 * 1000;
 
   for (const comment of data.comments ?? []) {
     if (comment.status !== "OPEN") continue;
@@ -220,6 +226,9 @@ export async function readSheetComments(
     candidates.push({
       transactionId,
       range: `TRANSAKSI!${column}${anchor.row + 1}`,
+      recent: head.createTime
+        ? new Date(head.createTime).getTime() >= recentCutoff
+        : false,
       thread: {
         id: comment.commentId,
         content: head.content,
@@ -267,7 +276,7 @@ export async function readSheetComments(
         (background.green ?? 0) >= 0.9 &&
         (background.blue ?? 0) <= 0.2;
 
-      if (!yellow) return;
+      if (!yellow && !candidate.recent) return;
       (byTransaction[candidate.transactionId] ??= []).push(candidate.thread);
     });
   }
@@ -278,6 +287,87 @@ export async function readSheetComments(
 
   commentCache = { at: Date.now(), byTransaction };
   return byTransaction;
+}
+
+export async function resolveSheetComment(commentId: string) {
+  assertWriteAllowed();
+
+  const result = await sheets().spreadsheets.get({
+    spreadsheetId: sheetId(),
+    commentsViewMode: "COMMENTS_VIEW_MODE_INCLUDED",
+    fields: "sheets(commentAnchors),comments",
+  });
+  const data = result.data as unknown as CommentsResponse;
+  const comment = data.comments?.find(
+    (candidate) => candidate.commentId === commentId,
+  );
+  if (!comment) throw new Error("Komentar tidak ditemukan.");
+
+  let range: CommentAnchor["range"] = null;
+  for (const sheet of data.sheets ?? []) {
+    for (const anchor of sheet.commentAnchors ?? []) {
+      if (anchor.anchorId === comment.anchorId) {
+        range = anchor.range ?? null;
+      }
+    }
+  }
+
+  await sheets().spreadsheets.batchUpdate({
+    spreadsheetId: sheetId(),
+    requestBody: {
+      requests: [
+        {
+          addCommentReply: {
+            commentId,
+            post: { commentAction: "RESOLVE" },
+          },
+        },
+      ],
+    },
+  });
+
+  if (
+    range?.sheetId !== undefined &&
+    range.sheetId !== null &&
+    range.startRowIndex !== undefined &&
+    range.startRowIndex !== null &&
+    range.startColumnIndex !== undefined &&
+    range.startColumnIndex !== null
+  ) {
+    const startRow = range.startRowIndex;
+    const endRow = range.endRowIndex ?? startRow + 1;
+    const startColumn = range.startColumnIndex;
+    const endColumn = range.endColumnIndex ?? startColumn + 1;
+    const rows = Array.from({ length: endRow - startRow }, () => ({
+      values: Array.from({ length: endColumn - startColumn }, () => ({
+        userEnteredFormat: {
+          backgroundColor: { red: 1, green: 1, blue: 1 },
+        },
+      })),
+    }));
+
+    await sheets().spreadsheets.batchUpdate({
+      spreadsheetId: sheetId(),
+      requestBody: {
+        requests: [
+          {
+            updateCells: {
+              start: {
+                sheetId: range.sheetId,
+                rowIndex: startRow,
+                columnIndex: startColumn,
+              },
+              rows,
+              fields: "userEnteredFormat.backgroundColor",
+            },
+          },
+        ],
+      },
+    });
+  }
+
+  invalidateSheetsCache();
+  return true;
 }
 
 interface ProductRow {

@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Boxes,
   LayoutDashboard,
+  MessageSquare,
   PackageMinus,
   PackagePlus,
   Search,
@@ -20,6 +21,7 @@ const pages = [
   { href: "/keluar", label: "Transaksi keluar", hint: "Semua KELUAR", icon: ArrowUpRight },
   { href: "/masuk", label: "Transaksi masuk", hint: "Semua MASUK", icon: ArrowDownLeft },
   { href: "/stok", label: "Stok per PO", hint: "Stok per item + PO", icon: Boxes },
+  { href: "/revisi", label: "Revisi", hint: "Komentar Sheets", icon: MessageSquare },
   { href: "/users", label: "Pengguna", hint: "Daftar akses", icon: Users },
 ];
 

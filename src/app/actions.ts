@@ -12,6 +12,7 @@ import {
   type WriteResult,
 } from "@/lib/ledger";
 import { updateUserRecord } from "@/lib/store/users";
+import { resolveSheetComment as resolveCommentInSheet } from "@/lib/sheets";
 
 export type { SaveRowInput };
 export type SaveResult = WriteResult;
@@ -86,6 +87,29 @@ export async function updateUser(input: {
 export async function logout() {
   const { signOut } = await import("@/auth");
   await signOut({ redirectTo: "/login" });
+}
+
+export async function resolveSheetComment(commentId: string): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  try {
+    await getWriteUser();
+    await resolveCommentInSheet(commentId);
+    revalidatePath("/revisi");
+    revalidatePath("/keluar");
+    revalidatePath("/masuk");
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal menyelesaikan komentar.",
+    };
+  }
 }
 
 export async function refreshData(): Promise<{

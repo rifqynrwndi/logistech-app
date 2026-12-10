@@ -8,12 +8,14 @@ import {
   ArrowUpRight,
   Boxes,
   LayoutDashboard,
+  MessageSquare,
   PackageMinus,
   PackagePlus,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { User } from "@/lib/types";
+import { RevisionCount } from "./revision-count";
 import { ThemeToggle } from "./theme-toggle";
 
 const groups = [
@@ -24,6 +26,7 @@ const groups = [
       { href: "/keluar", label: "Transaksi keluar", icon: ArrowUpRight },
       { href: "/masuk", label: "Transaksi masuk", icon: ArrowDownLeft },
       { href: "/stok", label: "Stok per PO", icon: Boxes },
+      { href: "/revisi", label: "Revisi", icon: MessageSquare },
     ],
   },
   {
@@ -107,6 +110,7 @@ export function SideNav({ user }: { user: User }) {
                       strokeWidth={1.75}
                     />
                     <span>{item.label}</span>
+                    {item.href === "/revisi" && <RevisionCount />}
                   </Link>
                 );
               })}
