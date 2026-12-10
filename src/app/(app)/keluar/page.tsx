@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FileSpreadsheet, PackageMinus } from "lucide-react";
 import { TransactionTable } from "@/components/transaction-table";
-import { getAllTransactions } from "@/lib/data";
+import { getAllTransactions, getCommentsByTransaction } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { encodeTransactions } from "@/lib/transaction-codec";
 
@@ -9,7 +9,10 @@ import { encodeTransactions } from "@/lib/transaction-codec";
 export const metadata = { title: "Transaksi keluar" };
 
 export default async function KeluarPage() {
-  const all = await getAllTransactions();
+  const [all, comments] = await Promise.all([
+    getAllTransactions(),
+    getCommentsByTransaction(),
+  ]);
   const rows = all.filter((tx) => tx.status === "KELUAR");
   const todayCount = rows.filter((tx) => tx.tanggal === todayISO()).length;
   const payload = encodeTransactions(rows);
@@ -63,6 +66,7 @@ export default async function KeluarPage() {
         payload={payload}
         status="KELUAR"
         supplierByPoJson={supplierByPoJson}
+        commentsByTransactionJson={JSON.stringify(comments)}
       />
     </div>
   );

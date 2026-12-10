@@ -3,6 +3,7 @@ import "server-only";
 import { google } from "googleapis";
 import type {
   ItemWithStock,
+  SheetCommentThread,
   Transaction,
 } from "@/lib/types";
 import { assertWriteAllowed } from "@/lib/write-policy";
@@ -18,6 +19,10 @@ let client: ReturnType<typeof google.sheets> | null = null;
 let transactionCache: { at: number; rows: Transaction[] } | null = null;
 let itemCache: { at: number; items: ItemWithStock[] } | null = null;
 let stockItemCache: { at: number; items: ItemWithStock[] } | null = null;
+let commentCache: {
+  at: number;
+  byTransaction: Record<string, SheetCommentThread[]>;
+} | null = null;
 let transactionSheetId: number | null = null;
 
 export function isSheetsMode() {
@@ -48,6 +53,7 @@ export function invalidateSheetsCache() {
   transactionCache = null;
   itemCache = null;
   stockItemCache = null;
+  commentCache = null;
 }
 
 async function readRange(range: string) {
@@ -89,6 +95,133 @@ export async function readSheetTransactions(force = false): Promise<Transaction[
 
   transactionCache = { at: Date.now(), rows: transactions };
   return transactions;
+}
+
+interface CommentAnchor {
+  anchorId: string;
+  range?: {
+    sheetId?: number | null;
+    startRowIndex?: number | null;
+    startColumnIndex?: number | null;
+  } | null;
+}
+
+interface CommentPost {
+  postId?: string | null;
+  content?: string | null;
+  author?: { displayName?: string | null } | null;
+  createTime?: string | null;
+  commentAction?: string | null;
+}
+
+interface CommentThread {
+  commentId: string;
+  anchorId: string;
+  status?: string | null;
+  plainTextQuote?: string | null;
+  headPost?: CommentPost | null;
+  replies?: CommentPost[] | null;
+}
+
+interface CommentsResponse {
+  sheets?: Array<{
+    properties?: { sheetId?: number | null } | null;
+    commentAnchors?: CommentAnchor[] | null;
+  }> | null;
+  comments?: CommentThread[] | null;
+}
+
+function columnLabel(index: number) {
+  if (index < 0) return null;
+  let label = "";
+  let value = index + 1;
+  while (value > 0) {
+    const remainder = (value - 1) % 26;
+    label = String.fromCharCode(65 + remainder) + label;
+    value = Math.floor((value - 1) / 26);
+  }
+  return label;
+}
+
+export async function readSheetComments(
+  force = false,
+): Promise<Record<string, SheetCommentThread[]>> {
+  if (
+    !force &&
+    commentCache &&
+    Date.now() - commentCache.at < CACHE_TTL
+  ) {
+    return commentCache.byTransaction;
+  }
+
+  const targetSheetId = await getTransactionSheetId();
+  const [result, idRows] = await Promise.all([
+    sheets().spreadsheets.get({
+      spreadsheetId: sheetId(),
+      commentsViewMode: "COMMENTS_VIEW_MODE_INCLUDED",
+      fields: "sheets(properties(sheetId,title),commentAnchors),comments",
+    }),
+    readRange("TRANSAKSI!A2:A"),
+  ]);
+
+  const data = result.data as unknown as CommentsResponse;
+  const ids = idRows.map((row) => toText(row[0]));
+  const transactionSheet = data.sheets?.find(
+    (sheet) => sheet.properties?.sheetId === targetSheetId,
+  );
+
+  const anchors = new Map<string, { row: number; column: number }>();
+  for (const anchor of transactionSheet?.commentAnchors ?? []) {
+    if (!anchor.range) continue;
+    anchors.set(anchor.anchorId, {
+      row: anchor.range.startRowIndex ?? -1,
+      column: anchor.range.startColumnIndex ?? -1,
+    });
+  }
+
+  const byTransaction: Record<string, SheetCommentThread[]> = {};
+
+  for (const comment of data.comments ?? []) {
+    if (comment.status !== "OPEN") continue;
+    const anchor = anchors.get(comment.anchorId);
+    if (!anchor || anchor.row < 1) continue;
+
+    const transactionId = ids[anchor.row - 1];
+    if (!transactionId) continue;
+
+    const head = comment.headPost;
+    if (!head?.content) continue;
+
+    const thread: SheetCommentThread = {
+      id: comment.commentId,
+      content: head.content,
+      author: head.author?.displayName ?? "—",
+      createdTime: head.createTime ?? "",
+      status: "OPEN",
+      quote: comment.plainTextQuote ?? null,
+      column: columnLabel(anchor.column),
+      replies: (comment.replies ?? [])
+        .filter(
+          (reply) => reply.content || reply.commentAction === "RESOLVE",
+        )
+        .map((reply, index) => ({
+          id: reply.postId ?? `${comment.commentId}-${index}`,
+          author: reply.author?.displayName ?? "—",
+          content: reply.content ?? "",
+          createdTime: reply.createTime ?? "",
+          action: reply.commentAction ?? undefined,
+        })),
+    };
+
+    (byTransaction[transactionId] ??= []).push(thread);
+  }
+
+  for (const threads of Object.values(byTransaction)) {
+    threads.sort((a, b) => a.createdTime.localeCompare(b.createdTime));
+  }
+
+  commentCache = { at: Date.now(), byTransaction };
+  return byTransaction;
 }
 
 interface ProductRow {

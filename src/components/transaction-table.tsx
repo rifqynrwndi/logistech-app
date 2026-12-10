@@ -8,7 +8,14 @@ import {
   useTransition,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, Pencil, Search, Trash2, X } from "lucide-react";
+import {
+  ChevronRight,
+  MessageSquare,
+  Pencil,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { deleteTransaction, updateTransaction } from "@/app/actions";
 import { FilterSelect } from "@/components/filter-select";
@@ -34,20 +41,40 @@ import {
   transactionSearchParams,
   type DateFilter,
 } from "@/lib/transaction-view";
-import type { Status, Transaction } from "@/lib/types";
+import type { SheetCommentThread, Status, Transaction } from "@/lib/types";
 
 const PAGE_SIZE = 50;
+
+function formatCommentTime(value: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
 
 export function TransactionTable({
   payload,
   status,
   supplierByPoJson,
+  commentsByTransactionJson,
 }: {
   payload: string;
   status: Status;
   supplierByPoJson?: string;
+  commentsByTransactionJson?: string;
 }) {
   const transactions = useMemo(() => decodeTransactions(payload), [payload]);
+  const commentsByTransaction = useMemo<Record<string, SheetCommentThread[]>>(
+    () =>
+      commentsByTransactionJson
+        ? JSON.parse(commentsByTransactionJson)
+        : {},
+    [commentsByTransactionJson],
+  );
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -70,6 +97,9 @@ export function TransactionTable({
   const selectedQuantity = selected
     ? quantityEquivalents(selected.code, selected.namaItem, selected.jumlah)
     : null;
+  const selectedComments = selected
+    ? commentsByTransaction[selected.id] ?? []
+    : [];
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
     tanggal: "",
@@ -503,7 +533,9 @@ export function TransactionTable({
                   </td>
                 </tr>
               ) : (
-                pageRows.map((tx) => (
+                pageRows.map((tx) => {
+                  const comments = commentsByTransaction[tx.id] ?? [];
+                  return (
                   <tr
                     key={tx.id}
                     onClick={() => openDetail(tx)}
@@ -521,8 +553,17 @@ export function TransactionTable({
                     </td>
                     <td className="max-w-[280px] px-3 py-3">
                       <p className="truncate text-ink">{tx.namaItem}</p>
-                      <p className="mt-0.5 font-mono text-[11px] text-muted">
+                      <p className="mt-0.5 flex items-center gap-2 font-mono text-[11px] text-muted">
                         {tx.code}
+                        {comments.length > 0 && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full bg-amber/10 px-1.5 py-0.5 font-sans text-[10px] text-amber"
+                            title={`${comments.length} komentar Sheets`}
+                          >
+                            <MessageSquare className="size-3" strokeWidth={1.75} />
+                            {comments.length}
+                          </span>
+                        )}
                       </p>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-[11px] tabular-nums text-ink">
@@ -555,7 +596,8 @@ export function TransactionTable({
                       <ChevronRight className="size-4" strokeWidth={1.75} />
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -774,6 +816,60 @@ export function TransactionTable({
                       <p className="mt-1 font-mono text-[11px] text-ink">
                         {getBackdateNote(selected.keterangan)}
                       </p>
+                    </div>
+                  )}
+
+                  {selectedComments.length > 0 && (
+                    <div className="mt-5">
+                      <h4 className="text-xs font-medium text-ink">
+                        Komentar Sheets
+                      </h4>
+                      <div className="mt-2 space-y-2">
+                        {selectedComments.map((comment) => (
+                          <div
+                            key={comment.id}
+                            className="rounded-lg border border-amber/20 bg-amber/5 p-3"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="text-[11px] font-medium text-ink">
+                                {comment.author}
+                              </p>
+                              <p className="shrink-0 text-[10px] text-muted">
+                                {formatCommentTime(comment.createdTime)}
+                              </p>
+                            </div>
+                            <p className="mt-1 text-[12px] text-ink">
+                              {comment.content}
+                            </p>
+                            {(comment.column || comment.quote) && (
+                              <p className="mt-1 font-mono text-[10px] text-muted">
+                                {comment.column ? `Kolom ${comment.column}` : "Sel"}
+                                {comment.quote ? ` · ${comment.quote}` : ""}
+                              </p>
+                            )}
+                            {comment.replies.map((reply) => (
+                              <div
+                                key={reply.id}
+                                className="mt-2 border-l-2 border-line pl-2"
+                              >
+                                <p className="text-[10px] text-muted">
+                                  {reply.author}
+                                </p>
+                                {reply.content && (
+                                  <p className="text-[11px] text-ink">
+                                    {reply.content}
+                                  </p>
+                                )}
+                                {reply.action === "RESOLVE" && (
+                                  <p className="text-[10px] text-amber">
+                                    Ditandai selesai
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
 

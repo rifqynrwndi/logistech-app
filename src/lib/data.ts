@@ -17,6 +17,7 @@ import { serialPoMap, type SerialPo } from "@/lib/serial";
 import { stockStatusOf } from "@/lib/stock-status";
 import {
   invalidateSheetsCache,
+  readSheetComments,
   readSheetItemList,
   readSheetStockItems,
   readSheetTransactions,
@@ -32,6 +33,7 @@ import type {
   DashboardData,
   ItemWithStock,
   PoBalance,
+  SheetCommentThread,
   StockRow,
   Transaction,
   User,
@@ -100,6 +102,13 @@ export async function getSerialPoMap(
   code: string,
 ): Promise<Record<string, SerialPo>> {
   return serialPoMap(await getAllTransactions(), code);
+}
+
+export async function getCommentsByTransaction(): Promise<
+  Record<string, SheetCommentThread[]>
+> {
+  if (!isSheetsMode()) return {};
+  return readSheetComments();
 }
 
 export async function getStockRows(): Promise<StockRow[]> {

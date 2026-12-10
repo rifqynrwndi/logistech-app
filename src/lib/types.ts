@@ -82,6 +82,25 @@ export interface DashboardData {
   activity: { date: string; label: string; keluar: number; masuk: number }[];
 }
 
+export interface SheetCommentReply {
+  id: string;
+  author: string;
+  content: string;
+  createdTime: string;
+  action?: string;
+}
+
+export interface SheetCommentThread {
+  id: string;
+  content: string;
+  author: string;
+  createdTime: string;
+  status: "OPEN" | "RESOLVED";
+  quote: string | null;
+  column: string | null;
+  replies: SheetCommentReply[];
+}
+
 export interface User {
   id: string;
   email: string;

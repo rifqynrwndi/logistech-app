@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { PackagePlus } from "lucide-react";
 import { TransactionTable } from "@/components/transaction-table";
-import { getAllTransactions } from "@/lib/data";
+import { getAllTransactions, getCommentsByTransaction } from "@/lib/data";
 import { encodeTransactions } from "@/lib/transaction-codec";
 
 
 export const metadata = { title: "Transaksi masuk" };
 
 export default async function MasukPage() {
-  const all = await getAllTransactions();
+  const [all, comments] = await Promise.all([
+    getAllTransactions(),
+    getCommentsByTransaction(),
+  ]);
   const rows = all.filter((tx) => tx.status === "MASUK");
   const payload = encodeTransactions(rows);
   const supplierByPoJson = JSON.stringify(
@@ -40,6 +43,7 @@ export default async function MasukPage() {
         payload={payload}
         status="MASUK"
         supplierByPoJson={supplierByPoJson}
+        commentsByTransactionJson={JSON.stringify(comments)}
       />
     </div>
   );
