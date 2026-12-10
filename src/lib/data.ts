@@ -13,6 +13,7 @@ import { authConfigured } from "@/lib/auth-enabled";
 import { getSessionUser } from "@/lib/auth-session";
 import { parseISODate, todayISO } from "@/lib/format";
 import { buildCatalogModel, type CatalogModel } from "@/lib/catalog";
+import { serialPoMap, type SerialPo } from "@/lib/serial";
 import { stockStatusOf } from "@/lib/stock-status";
 import {
   invalidateSheetsCache,
@@ -93,6 +94,12 @@ export async function getPoBalancesMap(): Promise<
   Record<string, PoBalance[]>
 > {
   return (await getCatalog()).poByCode;
+}
+
+export async function getSerialPoMap(
+  code: string,
+): Promise<Record<string, SerialPo>> {
+  return serialPoMap(await getAllTransactions(), code);
 }
 
 export async function getStockRows(): Promise<StockRow[]> {

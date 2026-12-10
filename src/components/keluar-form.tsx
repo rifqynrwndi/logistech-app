@@ -24,11 +24,15 @@ import {
   type NotaLineState,
 } from "@/lib/nota";
 import { convertToBase, getUnitOptions } from "@/lib/po";
+import {
+  parseSerialNumbers,
+  SERIAL_ITEM_CODE,
+  type SerialPo,
+} from "@/lib/serial";
 import type { Allocation, ItemWithStock, PoBalance } from "@/lib/types";
 
 type PendingLine = NotaLineState & { key: string };
 
-const SERIAL_ITEM_CODE = "B040070001";
 const SERIAL_ITEM_NAME = "NOMOR URUT 3,5 X 1,5 BIRU 1 MIKA";
 
 function needsSerialNumber(item: ItemWithStock | null) {
@@ -43,6 +47,7 @@ interface KeluarFormProps {
   items: ItemWithStock[];
   poByCode: Record<string, PoBalance[]>;
   lastIssuedPoByCode: Record<string, string | null>;
+  serialPoByNumber: Record<string, SerialPo>;
   tujuanOptions: string[];
   petugas: string;
   today: string;
@@ -251,6 +256,7 @@ export function KeluarForm({
   items,
   poByCode,
   lastIssuedPoByCode,
+  serialPoByNumber,
   tujuanOptions,
   petugas,
   today,
@@ -297,6 +303,25 @@ export function KeluarForm({
   }, [items, query]);
 
   const requiresSerial = needsSerialNumber(selectedItem);
+  const serialNumbers = requiresSerial ? parseSerialNumbers(serial) : [];
+  const serialMatches = serialNumbers.map((number) => ({
+    number,
+    match: serialPoByNumber[String(number)],
+  }));
+  const missingSerials = serialMatches
+    .filter((entry) => !entry.match)
+    .map((entry) => entry.number);
+  const serialPos = Array.from(
+    new Set(
+      serialMatches
+        .filter((entry) => entry.match)
+        .map((entry) => entry.match!.po),
+    ),
+  );
+  const serialBalance =
+    serialPos.length === 1
+      ? balances.find((balance) => balance.po === serialPos[0])
+      : undefined;
   const tujuanValid = tujuanOptions.includes(tujuan);
   const validation = validateNotaLine({
     item: selectedItem,
@@ -336,14 +361,51 @@ export function KeluarForm({
     [knownSuppliers],
   );
 
+  function serialAllocationFor(
+    item: ItemWithStock | null,
+    serialValue: string,
+    baseQty: number,
+  ): Allocation[] | null {
+    if (!item || !needsSerialNumber(item) || !serialValue.trim() || baseQty <= 0) {
+      return null;
+    }
+    const numbers = parseSerialNumbers(serialValue);
+    if (numbers.length === 0) return null;
+
+    const matches = numbers.map((number) => serialPoByNumber[String(number)]);
+    if (matches.some((match) => !match)) return null;
+
+    const pos = new Set(matches.map((match) => match!.po));
+    if (pos.size !== 1) return null;
+
+    const po = matches[0]!.po;
+    const balance = (poByCode[item.code] ?? []).find(
+      (candidate) => candidate.po === po,
+    );
+    if (!balance) return null;
+
+    return [
+      {
+        po,
+        supplier: balance.supplier,
+        qty: baseQty,
+        balance: balance.balance,
+      },
+    ];
+  }
+
   function suggestFor(
     item: ItemWithStock | null,
     qtyValue: string,
     unitValue: string,
+    serialValue = serial,
   ): Allocation[] {
     if (!item) return [];
     const parsed = Number(qtyValue);
     if (!Number.isFinite(parsed) || parsed <= 0) return [];
+    const baseQty = convertToBase(item, parsed, unitValue);
+    const serialAllocation = serialAllocationFor(item, serialValue, baseQty);
+    if (serialAllocation) return serialAllocation;
     return suggestNotaAllocations({
       item,
       qty: parsed,
@@ -799,7 +861,12 @@ export function KeluarForm({
                 </span>
                 <input
                   value={serial}
-                  onChange={(event) => setSerial(event.target.value)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setSerial(value);
+                    setConfirmedShortfall(false);
+                    setAllocations(suggestFor(selectedItem, qty, unit, value));
+                  }}
                   placeholder="Mis. 12 atau 1-5"
                   className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 font-mono text-[12px] text-ink placeholder:text-muted focus:border-navy"
                   aria-label="Nomor urut"
@@ -821,6 +888,24 @@ export function KeluarForm({
           {requiresSerial && (
             <p className="mt-1.5 text-[11px] text-muted">
               Nomor urut ditulis ke keterangan transaksi, bukan sebagai item baru.
+            </p>
+          )}
+          {requiresSerial && serialNumbers.length > 0 && (
+            <p
+              className={cn(
+                "mt-1 text-[11px]",
+                missingSerials.length > 0 || serialPos.length > 1
+                  ? "text-amber"
+                  : "text-muted",
+              )}
+            >
+              {missingSerials.length > 0
+                ? `Nomor urut ${missingSerials.join(", ")} belum ada di data MASUK.`
+                : serialPos.length > 1
+                  ? `Nomor urut ini tersebar di ${serialPos.length} PO: ${serialPos.join(", ")}. Pilih PO manual.`
+                  : serialBalance
+                    ? `PO otomatis: ${serialPos[0]} · ${serialBalance.supplier} · stok ${formatNumber(serialBalance.balance)} ${selectedItem?.unit ?? ""}`
+                    : `PO ${serialPos[0]} tidak punya saldo. Pilih PO manual.`}
             </p>
           )}
 
