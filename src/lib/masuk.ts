@@ -34,7 +34,7 @@ export function encodeMasukNote({
     supplier?.trim() &&
     !knownSupplierKeys.has(supplier.trim().toLowerCase())
   ) {
-    parts.push(`Supplier: ${supplier.trim()}`);
+    parts.push(supplier.trim());
   }
 
   return encodeNote({
