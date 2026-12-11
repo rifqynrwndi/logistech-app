@@ -44,13 +44,35 @@ export function parseSerialNumbers(value: string): number[] {
 }
 
 /**
- * Only the numbers after "no. urut" / "nomor urut" belong to the serial.
- * This keeps dates and other numbers in the note out of the map.
+ * Read serial numbers from common note formats:
+ * "NO. 12", "N0.12", "nomor 20", "no 2,3,5,6,7,12", "Nuri (9)",
+ * and "Nisma(M.SYARKAWI) 12".
  */
 export function serialNumbersFromNote(note: string): number[] {
-  const match = note.match(/(?:NO\.?\s*URUT|NOMOR\s+URUT)\s*([^)]*)/i);
-  if (!match) return [];
-  return parseSerialNumbers(match[1]);
+  const numbers = new Set<number>();
+  const normalized = note.replace(/N0/gi, "NO").replace(/[–—]/g, "-");
+
+  const marker = /(?:NOMOR|URUT|NO)\s*[:.,\s]*([0-9][0-9\s,&\-]*)/gi;
+  for (const match of normalized.matchAll(marker)) {
+    for (const number of parseSerialNumbers(match[1])) {
+      numbers.add(number);
+    }
+  }
+
+  for (const match of normalized.matchAll(/\(([^)]*)\)/g)) {
+    const inner = match[1].trim();
+    if (!inner || /[A-Za-z/]/.test(inner)) continue;
+    for (const number of parseSerialNumbers(inner)) {
+      numbers.add(number);
+    }
+  }
+
+  if (numbers.size === 0) {
+    const trailing = normalized.match(/(?:^|\s)(\d{1,3})\s*$/);
+    if (trailing) numbers.add(Number(trailing[1]));
+  }
+
+  return Array.from(numbers).sort((a, b) => a - b);
 }
 
 /**
@@ -70,6 +92,8 @@ export function serialPoMap(
     ) {
       continue;
     }
+    if (/OVER\s+DARI\s+PO/i.test(transaction.keterangan)) continue;
+
     const numbers = serialNumbersFromNote(transaction.keterangan);
     if (numbers.length === 0) continue;
 

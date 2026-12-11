@@ -13,6 +13,7 @@ import { authConfigured } from "@/lib/auth-enabled";
 import { getSessionUser } from "@/lib/auth-session";
 import { parseISODate, todayISO } from "@/lib/format";
 import { buildCatalogModel, type CatalogModel } from "@/lib/catalog";
+import { computeRawPoBalancesFromRows } from "@/lib/po";
 import { serialPoMap, type SerialPo } from "@/lib/serial";
 import { stockStatusOf } from "@/lib/stock-status";
 import {
@@ -102,6 +103,13 @@ export async function getSerialPoMap(
   code: string,
 ): Promise<Record<string, SerialPo>> {
   return serialPoMap(await getAllTransactions(), code);
+}
+
+export async function getRawPoBalancesForItem(
+  code: string,
+): Promise<PoBalance[]> {
+  if (!isSheetsMode()) return [];
+  return computeRawPoBalancesFromRows(await getAllTransactions(), code);
 }
 
 export async function getCommentsByTransaction(): Promise<

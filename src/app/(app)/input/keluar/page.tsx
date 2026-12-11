@@ -4,6 +4,7 @@ import {
   getItemList,
   getLastIssuedPoMap,
   getPoBalancesMap,
+  getRawPoBalancesForItem,
   getSerialPoMap,
   getTujuanOptions,
 } from "@/lib/data";
@@ -15,12 +16,13 @@ export const metadata = { title: "Input KELUAR" };
 
 export default async function InputKeluarPage() {
   const items = await getItemList();
-  const [poByCode, lastIssuedPoByCode, tujuan, serialPoByNumber] =
+  const [poByCode, lastIssuedPoByCode, tujuan, serialPoByNumber, serialPoBalances] =
     await Promise.all([
       getPoBalancesMap(),
       getLastIssuedPoMap(),
       getTujuanOptions(),
       getSerialPoMap(SERIAL_ITEM_CODE),
+      getRawPoBalancesForItem(SERIAL_ITEM_CODE),
     ]);
   const user = await getCurrentUser();
 
@@ -38,6 +40,7 @@ export default async function InputKeluarPage() {
         poByCode={poByCode}
         lastIssuedPoByCode={lastIssuedPoByCode}
         serialPoByNumber={serialPoByNumber}
+        serialPoBalances={serialPoBalances}
         tujuanOptions={tujuan}
         petugas={user.name}
         today={todayISO()}

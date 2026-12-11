@@ -48,6 +48,7 @@ interface KeluarFormProps {
   poByCode: Record<string, PoBalance[]>;
   lastIssuedPoByCode: Record<string, string | null>;
   serialPoByNumber: Record<string, SerialPo>;
+  serialPoBalances: PoBalance[];
   tujuanOptions: string[];
   petugas: string;
   today: string;
@@ -257,6 +258,7 @@ export function KeluarForm({
   poByCode,
   lastIssuedPoByCode,
   serialPoByNumber,
+  serialPoBalances,
   tujuanOptions,
   petugas,
   today,
@@ -283,7 +285,11 @@ export function KeluarForm({
     useState<Record<string, string | null>>(lastIssuedPoByCode);
   const [pending, startTransition] = useTransition();
 
-  const balances = selectedItem ? (poByCode[selectedItem.code] ?? []) : [];
+  const balances = selectedItem
+    ? needsSerialNumber(selectedItem) && serialPoBalances.length > 0
+      ? serialPoBalances
+      : poByCode[selectedItem.code] ?? []
+    : [];
   const unitOptions = selectedItem ? getUnitOptions(selectedItem) : [];
   const qtyNumber = Number(qty);
   const baseQty =
@@ -379,9 +385,7 @@ export function KeluarForm({
     if (pos.size !== 1) return null;
 
     const po = matches[0]!.po;
-    const balance = (poByCode[item.code] ?? []).find(
-      (candidate) => candidate.po === po,
-    );
+    const balance = balances.find((candidate) => candidate.po === po);
     if (!balance) return null;
 
     return [
@@ -990,6 +994,11 @@ export function KeluarForm({
               <p className="mt-0.5 text-xs text-muted">
                 Stok dihitung dari MASUK − KELUAR.
               </p>
+              {requiresSerial && (
+                <p className="mt-0.5 text-[11px] text-amber">
+                  Nomor urut memakai saldo asli per PO penerimaan.
+                </p>
+              )}
             </div>
           </div>
 

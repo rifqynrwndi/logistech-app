@@ -80,6 +80,20 @@ export function computePoBalancesFromRows(
   );
 }
 
+export function computeRawPoBalancesFromRows(
+  rows: Transaction[],
+  code: string,
+): PoBalance[] {
+  const byPo = new Map<string, PoBalance>();
+  for (const tx of rows) {
+    if (tx.code !== code) continue;
+    addToPoBalance(byPo, tx);
+  }
+  return sortBalances(Array.from(byPo.values())).filter(
+    (balance) => balance.po !== "",
+  );
+}
+
 export function computePoBalances(
   transactions: Transaction[],
   code: string,
