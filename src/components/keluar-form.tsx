@@ -29,6 +29,7 @@ import {
   SERIAL_ITEM_CODE,
   type SerialPo,
 } from "@/lib/serial";
+import { useScrollActiveOption } from "@/lib/use-scroll-active-option";
 import type { Allocation, ItemWithStock, PoBalance } from "@/lib/types";
 
 type PendingLine = NotaLineState & { key: string };
@@ -49,6 +50,7 @@ interface KeluarFormProps {
   lastIssuedPoByCode: Record<string, string | null>;
   serialPoByNumber: Record<string, SerialPo>;
   serialPoBalances: PoBalance[];
+  poSupplierNotes: Record<string, string>;
   tujuanOptions: string[];
   petugas: string;
   today: string;
@@ -259,6 +261,7 @@ export function KeluarForm({
   lastIssuedPoByCode,
   serialPoByNumber,
   serialPoBalances,
+  poSupplierNotes,
   tujuanOptions,
   petugas,
   today,
@@ -270,6 +273,7 @@ export function KeluarForm({
   const [focused, setFocused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const itemInputRef = useRef<HTMLInputElement>(null);
+  const itemListRef = useRef<HTMLDivElement>(null);
   const [selectedItem, setSelectedItem] = useState<ItemWithStock | null>(null);
   const [qty, setQty] = useState("");
   const [unit, setUnit] = useState("pcs");
@@ -307,6 +311,8 @@ export function KeluarForm({
       )
       .slice(0, 7);
   }, [items, query]);
+
+  useScrollActiveOption(itemListRef, activeIndex, focused, "data-item-index");
 
   const requiresSerial = needsSerialNumber(selectedItem);
   const serialNumbers = requiresSerial ? parseSerialNumbers(serial) : [];
@@ -548,6 +554,25 @@ export function KeluarForm({
       return;
     }
 
+    const supplierNotes = Array.from(
+      new Set(
+        allocations
+          .filter(
+            (allocation) =>
+              allocation.qty > 0 &&
+              allocation.supplier === "Lainnya (Tulis di Keterangan)" &&
+              poSupplierNotes[allocation.po],
+          )
+          .map((allocation) => poSupplierNotes[allocation.po]),
+      ),
+    ).filter(
+      (supplier) =>
+        supplier && !note.toLowerCase().includes(supplier.toLowerCase()),
+    );
+    const lineNote = [note.trim(), ...supplierNotes]
+      .filter(Boolean)
+      .join(" · ");
+
     setLines((current) => [
       ...current,
       {
@@ -560,7 +585,7 @@ export function KeluarForm({
           .filter((allocation) => allocation.qty > 0)
           .map((allocation) => ({ ...allocation })),
         serial: requiresSerial ? serial.trim() : "",
-        note,
+        note: lineNote,
       },
     ]);
 
@@ -742,7 +767,10 @@ export function KeluarForm({
                 </button>
               )}
               {!selectedItem && focused && (
-                <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-line bg-surface shadow-[var(--shadow)]">
+                <div
+                  ref={itemListRef}
+                  className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-line bg-surface shadow-[var(--shadow)]"
+                >
                   {filteredItems.length === 0 ? (
                     <p className="px-3 py-4 text-xs text-muted">Item tidak ditemukan.</p>
                   ) : (
@@ -750,6 +778,7 @@ export function KeluarForm({
                       <button
                         key={item.code}
                         type="button"
+                        data-item-index={index}
                         onMouseDown={(event) => event.preventDefault()}
                         onMouseEnter={() => setActiveIndex(index)}
                         onFocus={() => setActiveIndex(index)}

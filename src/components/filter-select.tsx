@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useScrollActiveOption } from "@/lib/use-scroll-active-option";
 
 export interface FilterOption {
   value: string;
@@ -34,6 +35,7 @@ export function FilterSelect({
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function onPointerDown(event: MouseEvent) {
@@ -53,6 +55,8 @@ export function FilterSelect({
       )
     : options;
   const activeOption = filtered[Math.min(activeIndex, filtered.length - 1)];
+
+  useScrollActiveOption(listRef, activeIndex, open);
 
   function openList() {
     setOpen(true);
@@ -129,6 +133,7 @@ export function FilterSelect({
 
       {open && (
         <div
+          ref={listRef}
           id={`${id}-listbox`}
           role="listbox"
           aria-label={ariaLabel}
@@ -142,6 +147,7 @@ export function FilterSelect({
                 key={option.value}
                 id={`${id}-option-${index}`}
                 type="button"
+                data-option-index={index}
                 role="option"
                 aria-selected={option.value === value}
                 onMouseDown={(event) => event.preventDefault()}

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useScrollActiveOption } from "@/lib/use-scroll-active-option";
 
 interface SelectMenuProps {
   value: string;
@@ -30,6 +31,7 @@ export function SelectMenu({
   const [dropUp, setDropUp] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function onPointerDown(event: MouseEvent) {
@@ -50,6 +52,8 @@ export function SelectMenu({
     filtered.length > 0
       ? filtered[Math.min(activeIndex, filtered.length - 1)]
       : undefined;
+
+  useScrollActiveOption(listRef, activeIndex, open);
 
   function measure() {
     if (!inputRef.current) return;
@@ -149,6 +153,7 @@ export function SelectMenu({
 
       {open && (
         <div
+          ref={listRef}
           id={`${id}-listbox`}
           role="listbox"
           aria-label={ariaLabel}
@@ -167,6 +172,7 @@ export function SelectMenu({
                 key={option}
                 id={`${id}-option-${index}`}
                 type="button"
+                data-option-index={index}
                 role="option"
                 aria-selected={option === value}
                 onMouseDown={(event) => event.preventDefault()}
