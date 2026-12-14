@@ -1,6 +1,5 @@
 # Secrets
 logistech-*.json
-service-account*.json
 *.key
 .env
 .env.*
@@ -12,20 +11,34 @@ node_modules/
 out/
 dist/
 .turbo/
-*.tsbuildinfo
 
-# Runtime data / backups
+# Backups
 backups/
-data/
-*.xlsx
 
-# Local tooling
-AGENTS.md
-.agents/
-.codex/
-.impeccable/
-skills-lock.json
+# Tests
+playwright-report/
+test-results/
+*.tsbuildinfo
+blob-report/
+coverage/
+
+# Temp
+.tmp/
 
 # OS / editor
 .DS_Store
 Thumbs.db
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/
+data/local-*.json
+data/users.json
+
+# Agent/design tooling
+.agents/
+.codex/
+.impeccable/
+skills-lock.json
+.vercel
+.env*
+!.env.example
