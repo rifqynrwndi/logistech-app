@@ -164,8 +164,6 @@ function revalidateLedger() {
   revalidatePath("/keluar");
   revalidatePath("/masuk");
   revalidatePath("/stok");
-  revalidatePath("/input/keluar");
-  revalidatePath("/input/masuk");
 }
 
 function errorMessage(error: unknown, fallback: string) {
