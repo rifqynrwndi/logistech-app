@@ -636,7 +636,7 @@ export function KeluarForm({
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi tersimpan.`);
         setLines([]);
-        router.refresh();
+        window.setTimeout(() => router.refresh(), 0);
       } else {
         toast.error(result.error ?? "Gagal menyimpan transaksi.");
       }

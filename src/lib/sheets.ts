@@ -98,6 +98,11 @@ function toText(value: unknown) {
   return String(value ?? "").trim();
 }
 
+export async function readSheetTransactionIds(): Promise<string[]> {
+  const rows = await readRange("TRANSAKSI!A2:A");
+  return rows.map((row) => toText(row[0])).filter(Boolean);
+}
+
 export async function readSheetTransactions(force = false): Promise<Transaction[]> {
   if (!force && transactionCache && Date.now() - transactionCache.at < CACHE_TTL) {
     return transactionCache.rows;

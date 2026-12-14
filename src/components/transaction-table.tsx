@@ -326,7 +326,7 @@ export function TransactionTable({
         toast.success("Transaksi diperbarui.");
         setEditing(false);
         setSelected(null);
-        router.refresh();
+        window.setTimeout(() => router.refresh(), 0);
       } else {
         toast.error(result.error ?? "Gagal memperbarui transaksi.");
       }
@@ -340,7 +340,7 @@ export function TransactionTable({
       if (result.ok) {
         toast.success("Transaksi dihapus.");
         setSelected(null);
-        router.refresh();
+        window.setTimeout(() => router.refresh(), 0);
       } else {
         toast.error(result.error ?? "Gagal menghapus transaksi.");
       }

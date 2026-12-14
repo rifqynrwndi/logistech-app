@@ -22,6 +22,7 @@ import {
   readSheetComments,
   readSheetItemList,
   readSheetStockItems,
+  readSheetTransactionIds,
   readSheetTransactions,
   isSheetsMode,
 } from "@/lib/sheets";
@@ -52,6 +53,13 @@ export function invalidateDataCache() {
   invalidateSheetsCache();
 }
 
+
+export async function getTransactionIds(): Promise<string[]> {
+  if (isSheetsMode()) return readSheetTransactionIds();
+
+  const local = await readLocalTransactions();
+  return [...local, ...fixtureTransactions].map((tx) => tx.id);
+}
 
 export async function getAllTransactions(): Promise<Transaction[]> {
   if (isSheetsMode()) return readSheetTransactions();

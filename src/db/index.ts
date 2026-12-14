@@ -19,7 +19,12 @@ export function getDb(): PostgresJsDatabase<typeof schema> | null {
     // connection per instance and use Supabase's pooler.
     const max = process.env.VERCEL || process.env.NETLIFY ? 1 : 5;
     database = drizzle(
-      postgres(url, { max, idle_timeout: 20, prepare: false }),
+      postgres(url, {
+        max,
+        idle_timeout: 20,
+        connect_timeout: 10,
+        prepare: false,
+      }),
       { schema },
     );
   }

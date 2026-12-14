@@ -188,7 +188,7 @@ export function MasukForm({
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi masuk tersimpan.`);
         setLines([makeLine("line-initial")]);
-        router.refresh();
+        window.setTimeout(() => router.refresh(), 0);
       } else {
         toast.error(result.error ?? "Gagal menyimpan transaksi masuk.");
       }
