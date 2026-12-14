@@ -35,12 +35,13 @@ export function keluarFileName(iso: string) {
   return `NOTA-KELUAR-${dateFileLabel(iso)}.xlsx`;
 }
 
+/**
+ * Sort by destination A-Z, but keep the original input order inside each
+ * destination. Array#sort is stable, so equal destinations stay in place.
+ */
 export function sortKeluarRows(rows: NotaSummary[]) {
-  return [...rows].sort(
-    (a, b) =>
-      a.tujuan.localeCompare(b.tujuan, "id", { sensitivity: "base" }) ||
-      a.namaItem.localeCompare(b.namaItem, "id", { sensitivity: "base" }) ||
-      a.code.localeCompare(b.code, "id", { sensitivity: "base" }),
+  return [...rows].sort((a, b) =>
+    a.tujuan.localeCompare(b.tujuan, "id", { sensitivity: "base" }),
   );
 }
 
