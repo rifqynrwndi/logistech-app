@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { PackagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { SaveRowInput } from "@/app/actions";
@@ -63,7 +62,6 @@ export function MasukForm({
   petugas,
   today,
 }: MasukFormProps) {
-  const router = useRouter();
   const [tanggal, setTanggal] = useState(today);
   const [tujuan, setTujuan] = useState("Gudang Logistik");
   const [lines, setLines] = useState<MasukLine[]>(() => [makeLine("line-initial")]);
@@ -190,7 +188,6 @@ export function MasukForm({
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi masuk tersimpan.`);
         setLines([makeLine("line-initial")]);
-        window.setTimeout(() => router.refresh(), 50);
       } else {
         toast.error(result.error ?? "Gagal menyimpan transaksi masuk.");
       }

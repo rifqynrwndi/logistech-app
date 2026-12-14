@@ -6,7 +6,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   ChevronRight,
   MessageSquare,
@@ -44,6 +44,18 @@ import type { SheetCommentThread, Status, Transaction } from "@/lib/types";
 
 const PAGE_SIZE = 50;
 
+type RowOverrides = {
+  key: string;
+  updated: Record<string, Transaction>;
+  deleted: string[];
+};
+
+const EMPTY_OVERRIDES: RowOverrides = {
+  key: "\u0000",
+  updated: {},
+  deleted: [],
+};
+
 function formatCommentTime(value: string) {
   if (!value) return "";
   const date = new Date(value);
@@ -66,7 +78,25 @@ export function TransactionTable({
   supplierByPoJson?: string;
   commentsByTransactionJson?: string;
 }) {
-  const transactions = useMemo(() => decodeTransactions(payload), [payload]);
+  const decoded = useMemo(() => decodeTransactions(payload), [payload]);
+  const [overrides, setOverrides] = useState<RowOverrides>({
+    key: payload,
+    updated: {},
+    deleted: [],
+  });
+  const activeOverrides =
+    overrides.key === payload ? overrides : EMPTY_OVERRIDES;
+  const deletedSet = useMemo(
+    () => new Set(activeOverrides.deleted),
+    [activeOverrides.deleted],
+  );
+  const transactions = useMemo(
+    () =>
+      decoded
+        .filter((tx) => !deletedSet.has(tx.id))
+        .map((tx) => activeOverrides.updated[tx.id] ?? tx),
+    [decoded, deletedSet, activeOverrides.updated],
+  );
   const commentsByTransaction = useMemo<Record<string, SheetCommentThread[]>>(
     () =>
       commentsByTransactionJson
@@ -74,7 +104,6 @@ export function TransactionTable({
         : {},
     [commentsByTransactionJson],
   );
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const initial = useMemo(
@@ -323,10 +352,30 @@ export function TransactionTable({
         keterangan: form.keterangan.trim(),
       });
       if (result.ok) {
+        setOverrides((current) => {
+          const base: RowOverrides =
+            current.key === payload
+              ? current
+              : { key: payload, updated: {}, deleted: [] };
+          return {
+            ...base,
+            updated: {
+              ...base.updated,
+              [selected.id]: {
+                ...selected,
+                tanggal: form.tanggal,
+                jumlah: qty,
+                po: po || null,
+                supplier: form.supplier.trim() || null,
+                tujuan: form.tujuan.trim(),
+                keterangan: form.keterangan.trim(),
+              },
+            },
+          };
+        });
         toast.success("Transaksi diperbarui.");
         setEditing(false);
         setSelected(null);
-        window.setTimeout(() => router.refresh(), 50);
       } else {
         toast.error(result.error ?? "Gagal memperbarui transaksi.");
       }
@@ -341,9 +390,18 @@ export function TransactionTable({
     try {
       const result = await deleteRow(selected.id);
       if (result.ok) {
+        setOverrides((current) => {
+          const base: RowOverrides =
+            current.key === payload
+              ? current
+              : { key: payload, updated: {}, deleted: [] };
+          return {
+            ...base,
+            deleted: [...base.deleted, selected.id],
+          };
+        });
         toast.success("Transaksi dihapus.");
         setSelected(null);
-        window.setTimeout(() => router.refresh(), 50);
       } else {
         toast.error(result.error ?? "Gagal menghapus transaksi.");
       }

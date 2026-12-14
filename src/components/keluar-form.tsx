@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   PackageMinus,
   Plus,
@@ -266,7 +265,6 @@ export function KeluarForm({
   petugas,
   today,
 }: KeluarFormProps) {
-  const router = useRouter();
   const [tanggal, setTanggal] = useState(today);
   const [tujuan, setTujuan] = useState("");
   const [query, setQuery] = useState("");
@@ -637,7 +635,6 @@ export function KeluarForm({
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi tersimpan.`);
         setLines([]);
-        window.setTimeout(() => router.refresh(), 50);
       } else {
         toast.error(result.error ?? "Gagal menyimpan transaksi.");
       }
