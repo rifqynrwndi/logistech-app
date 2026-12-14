@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getAdminUser, getWriteUser, invalidateDataCache } from "@/lib/data";
+import { getAdminUser, getWriteUser } from "@/lib/data";
 import {
   createTransactions,
   deleteTransactionRecord,
@@ -108,27 +108,6 @@ export async function resolveSheetComment(commentId: string): Promise<{
         error instanceof Error
           ? error.message
           : "Gagal menyelesaikan komentar.",
-    };
-  }
-}
-
-export async function refreshData(): Promise<{
-  ok: boolean;
-  refreshedAt?: string;
-  error?: string;
-}> {
-  try {
-    await getWriteUser();
-    invalidateDataCache();
-    revalidatePath("/", "layout");
-    return { ok: true, refreshedAt: new Date().toISOString() };
-  } catch (error) {
-    return {
-      ok: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Gagal mengambil data terbaru.",
     };
   }
 }

@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, RefreshCw } from "lucide-react";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { logout, refreshData } from "@/app/actions";
+import { logout } from "@/app/actions";
 import { cn } from "@/lib/cn";
+import { refreshData } from "@/lib/refresh-client";
 import type { User } from "@/lib/types";
 import { CommandPalette } from "./command-palette";
 import { ThemeToggle } from "./theme-toggle";
@@ -44,6 +45,7 @@ export function TopBar({
   const pathname = usePathname();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [refreshing, setRefreshing] = useState(false);
   const title = pathname.startsWith("/users")
     ? "Pengguna"
     : (titles[pathname] ?? "Logistech");
@@ -86,8 +88,9 @@ export function TopBar({
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() =>
-            startTransition(async () => {
+          onClick={async () => {
+            setRefreshing(true);
+            try {
               const result = await refreshData();
               if (result.ok) {
                 toast.success("Data terbaru dimuat.");
@@ -95,15 +98,17 @@ export function TopBar({
               } else {
                 toast.error(result.error ?? "Gagal mengambil data terbaru.");
               }
-            })
-          }
-          disabled={pending}
+            } finally {
+              setRefreshing(false);
+            }
+          }}
+          disabled={refreshing}
           className="inline-flex size-8 items-center justify-center rounded-md border border-line text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-50"
           aria-label="Ambil data terbaru"
           title="Ambil data terbaru dari Sheets"
         >
           <RefreshCw
-            className={cn("size-4", pending && "animate-spin")}
+            className={cn("size-4", refreshing && "animate-spin")}
             strokeWidth={1.75}
           />
         </button>
