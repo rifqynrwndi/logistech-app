@@ -4,7 +4,7 @@ import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
-  getItemList,
+  getItemDefinitions,
   getTransactionById,
   getTransactionIds,
   getWriteUser,
@@ -196,7 +196,7 @@ export async function createTransactions(
   try {
     const [transactionIds, itemList, actor] = await Promise.all([
       getTransactionIds(),
-      getItemList(),
+      getItemDefinitions(),
       getWriteUser(),
     ]);
     const existingIds = new Set(transactionIds);

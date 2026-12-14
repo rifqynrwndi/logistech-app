@@ -28,6 +28,7 @@ let commentCache: {
 let commentRequest: Promise<
   Record<string, SheetCommentThread[]>
 > | null = null;
+let transactionRequest: Promise<Transaction[]> | null = null;
 let transactionSheetId: number | null = null;
 
 export function isSheetsMode() {
@@ -77,6 +78,7 @@ export function invalidateSheetsCache() {
   stockItemCache = null;
   commentCache = null;
   commentRequest = null;
+  transactionRequest = null;
 }
 
 async function readRange(range: string) {
@@ -103,11 +105,7 @@ export async function readSheetTransactionIds(): Promise<string[]> {
   return rows.map((row) => toText(row[0])).filter(Boolean);
 }
 
-export async function readSheetTransactions(force = false): Promise<Transaction[]> {
-  if (!force && transactionCache && Date.now() - transactionCache.at < CACHE_TTL) {
-    return transactionCache.rows;
-  }
-
+async function loadSheetTransactions(): Promise<Transaction[]> {
   const rows = await readRange("TRANSAKSI!A2:K");
   const transactions: Transaction[] = [];
 
@@ -123,6 +121,25 @@ export async function readSheetTransactions(force = false): Promise<Transaction[
 
   transactionCache = { at: Date.now(), rows: transactions };
   return transactions;
+}
+
+export async function readSheetTransactions(
+  force = false,
+): Promise<Transaction[]> {
+  if (
+    !force &&
+    transactionCache &&
+    Date.now() - transactionCache.at < CACHE_TTL
+  ) {
+    return transactionCache.rows;
+  }
+  if (transactionRequest) return transactionRequest;
+
+  const request = loadSheetTransactions().finally(() => {
+    if (transactionRequest === request) transactionRequest = null;
+  });
+  transactionRequest = request;
+  return request;
 }
 
 interface CommentAnchor {

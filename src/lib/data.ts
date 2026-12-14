@@ -34,6 +34,7 @@ import {
 } from "@/lib/store/users";
 import type {
   DashboardData,
+  Item,
   ItemWithStock,
   PoBalance,
   SheetCommentThread,
@@ -45,10 +46,12 @@ import type {
 const DATA_TTL = 30_000;
 
 let catalogCache: { at: number; model: CatalogModel } | null = null;
+let catalogRequest: Promise<CatalogModel> | null = null;
 let dashboardCache: { at: number; data: DashboardData } | null = null;
 
 export function invalidateDataCache() {
   catalogCache = null;
+  catalogRequest = null;
   dashboardCache = null;
   invalidateSheetsCache();
 }
@@ -71,11 +74,7 @@ export async function getAllTransactions(): Promise<Transaction[]> {
   });
 }
 
-async function getCatalog(): Promise<CatalogModel> {
-  if (catalogCache && Date.now() - catalogCache.at < DATA_TTL) {
-    return catalogCache.model;
-  }
-
+async function loadCatalog(): Promise<CatalogModel> {
   const [products, stockItems, transactions] = await Promise.all([
     isSheetsMode() ? readSheetItemList() : Promise.resolve(items),
     isSheetsMode() ? readSheetStockItems() : Promise.resolve(items),
@@ -88,6 +87,24 @@ async function getCatalog(): Promise<CatalogModel> {
   });
   catalogCache = { at: Date.now(), model };
   return model;
+}
+
+async function getCatalog(): Promise<CatalogModel> {
+  if (catalogCache && Date.now() - catalogCache.at < DATA_TTL) {
+    return catalogCache.model;
+  }
+  if (catalogRequest) return catalogRequest;
+
+  const request = loadCatalog().finally(() => {
+    if (catalogRequest === request) catalogRequest = null;
+  });
+  catalogRequest = request;
+  return request;
+}
+
+export async function getItemDefinitions(): Promise<Item[]> {
+  if (isSheetsMode()) return readSheetItemList();
+  return items;
 }
 
 export async function getItemList(): Promise<ItemWithStock[]> {
