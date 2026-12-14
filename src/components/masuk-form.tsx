@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PackagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -67,7 +67,7 @@ export function MasukForm({
   const [tanggal, setTanggal] = useState(today);
   const [tujuan, setTujuan] = useState("Gudang Logistik");
   const [lines, setLines] = useState<MasukLine[]>(() => [makeLine("line-initial")]);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
 
   const supplierByPo = useMemo(() => {
     const map = new Map<string, string>();
@@ -146,7 +146,7 @@ export function MasukForm({
 
   const tujuanValid = tujuanOptions.includes(tujuan);
 
-  function saveAll() {
+  async function saveAll() {
     if (!tujuanValid) {
       toast.error("Pilih tujuan dari daftar.");
       return;
@@ -184,16 +184,19 @@ export function MasukForm({
       });
     }
 
-    startTransition(async () => {
+    setPending(true);
+    try {
       const result = await saveRows(rows);
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi masuk tersimpan.`);
         setLines([makeLine("line-initial")]);
-        window.setTimeout(() => router.refresh(), 0);
+        window.setTimeout(() => router.refresh(), 50);
       } else {
         toast.error(result.error ?? "Gagal menyimpan transaksi masuk.");
       }
-    });
+    } finally {
+      setPending(false);
+    }
   }
 
   return (

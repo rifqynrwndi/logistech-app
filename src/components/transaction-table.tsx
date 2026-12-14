@@ -5,7 +5,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  useTransition,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -17,11 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { deleteTransaction, updateTransaction } from "@/app/actions";
 import { FilterSelect } from "@/components/filter-select";
 import { Pagination } from "@/components/pagination";
 import { StatusBadge } from "@/components/status-badge";
 import { getNotaSiblings } from "@/lib/nota";
+import { deleteRow, updateRow } from "@/lib/save-client";
 import { decodeTransactions } from "@/lib/transaction-codec";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -109,7 +108,7 @@ export function TransactionTable({
     tujuan: "",
     keterangan: "",
   });
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
   // Compute date bounds once. Calling todayISO()/Intl per row made
   // filtering 27k+ transactions take seconds.
   const dateContext = useMemo(() => createDateContext(), []);
@@ -292,7 +291,7 @@ export function TransactionTable({
     setEditing(true);
   }
 
-  function handleUpdate() {
+  async function handleUpdate() {
     if (!selected) return;
     const qty = Number(form.qty.replace(",", "."));
     if (!Number.isFinite(qty) || qty <= 0) {
@@ -312,8 +311,9 @@ export function TransactionTable({
       toast.error("Supplier wajib diisi kalau PO diisi.");
       return;
     }
-    startTransition(async () => {
-      const result = await updateTransaction({
+    setPending(true);
+    try {
+      const result = await updateRow({
         id: selected.id,
         tanggal: form.tanggal,
         qty,
@@ -326,25 +326,30 @@ export function TransactionTable({
         toast.success("Transaksi diperbarui.");
         setEditing(false);
         setSelected(null);
-        window.setTimeout(() => router.refresh(), 0);
+        window.setTimeout(() => router.refresh(), 50);
       } else {
         toast.error(result.error ?? "Gagal memperbarui transaksi.");
       }
-    });
+    } finally {
+      setPending(false);
+    }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!selected) return;
-    startTransition(async () => {
-      const result = await deleteTransaction(selected.id);
+    setPending(true);
+    try {
+      const result = await deleteRow(selected.id);
       if (result.ok) {
         toast.success("Transaksi dihapus.");
         setSelected(null);
-        window.setTimeout(() => router.refresh(), 0);
+        window.setTimeout(() => router.refresh(), 50);
       } else {
         toast.error(result.error ?? "Gagal menghapus transaksi.");
       }
-    });
+    } finally {
+      setPending(false);
+    }
   }
 
   return (

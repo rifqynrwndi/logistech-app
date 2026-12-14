@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   PackageMinus,
@@ -287,7 +287,7 @@ export function KeluarForm({
   const [lines, setLines] = useState<PendingLine[]>([]);
   const [lastIssuedByCode, setLastIssuedByCode] =
     useState<Record<string, string | null>>(lastIssuedPoByCode);
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useState(false);
 
   const balances = selectedItem
     ? needsSerialNumber(selectedItem) && serialPoBalances.length > 0
@@ -611,7 +611,7 @@ export function KeluarForm({
     setLines((current) => current.filter((line) => line.key !== key));
   }
 
-  function saveAll() {
+  async function saveAll() {
     if (!tujuan.trim() || !tujuanValid) {
       toast.error("Pilih tujuan dari daftar.");
       return;
@@ -631,16 +631,19 @@ export function KeluarForm({
         }).rows,
     );
 
-    startTransition(async () => {
+    setPending(true);
+    try {
       const result = await saveRows(rows);
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi tersimpan.`);
         setLines([]);
-        window.setTimeout(() => router.refresh(), 0);
+        window.setTimeout(() => router.refresh(), 50);
       } else {
         toast.error(result.error ?? "Gagal menyimpan transaksi.");
       }
-    });
+    } finally {
+      setPending(false);
+    }
   }
 
   const sessionRows = lines.reduce(
