@@ -40,14 +40,31 @@ function sheetId() {
   return id;
 }
 
+function serviceAccountCredentials() {
+  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  if (!raw?.trim()) return null;
+
+  const text = raw.trim().startsWith("{")
+    ? raw
+    : Buffer.from(raw, "base64").toString("utf8");
+
+  return JSON.parse(text) as {
+    client_email: string;
+    private_key: string;
+  };
+}
+
 function sheets() {
   if (client) return client;
+  const credentials = serviceAccountCredentials();
   const keyFile = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  if (!keyFile) {
-    throw new Error("GOOGLE_APPLICATION_CREDENTIALS belum diisi.");
+  if (!credentials && !keyFile) {
+    throw new Error(
+      "GOOGLE_SERVICE_ACCOUNT_JSON atau GOOGLE_APPLICATION_CREDENTIALS belum diisi.",
+    );
   }
   const auth = new google.auth.GoogleAuth({
-    keyFile,
+    ...(credentials ? { credentials } : { keyFile }),
     scopes: ["https://www.googleapis.com/auth/spreadsheets"],
   });
   client = google.sheets({ version: "v4", auth });

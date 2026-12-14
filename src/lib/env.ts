@@ -7,6 +7,7 @@ const envSchema = z.object({
   GOOGLE_SHEET_ID: z.string().trim().optional(),
   GOOGLE_SHEET_ID_PRODUCTION: z.string().trim().optional(),
   GOOGLE_APPLICATION_CREDENTIALS: z.string().trim().optional(),
+  GOOGLE_SERVICE_ACCOUNT_JSON: z.string().trim().optional(),
   PRODUCTION_WRITE_APPROVED: z.enum(["true", "false"]).optional(),
   AUTH_SECRET: z.string().trim().optional(),
   AUTH_GOOGLE_ID: z.string().trim().optional(),
@@ -29,9 +30,12 @@ export function envIssues() {
     if (!env.GOOGLE_SHEET_ID) {
       issues.push("GOOGLE_SHEET_ID wajib diisi saat DATA_SOURCE=sheets.");
     }
-    if (!env.GOOGLE_APPLICATION_CREDENTIALS) {
+    if (
+      !env.GOOGLE_APPLICATION_CREDENTIALS &&
+      !env.GOOGLE_SERVICE_ACCOUNT_JSON
+    ) {
       issues.push(
-        "GOOGLE_APPLICATION_CREDENTIALS wajib diisi saat DATA_SOURCE=sheets.",
+        "GOOGLE_SERVICE_ACCOUNT_JSON (atau GOOGLE_APPLICATION_CREDENTIALS) wajib diisi saat DATA_SOURCE=sheets.",
       );
     }
   }

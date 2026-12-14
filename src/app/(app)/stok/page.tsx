@@ -3,6 +3,8 @@ import type { StockStatusFilter } from "@/lib/stock-view";
 import { getStockRows } from "@/lib/data";
 
 
+export const maxDuration = 60;
+
 export const metadata = { title: "Stok per PO" };
 
 export default async function StokPage({

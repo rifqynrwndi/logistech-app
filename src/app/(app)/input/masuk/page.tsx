@@ -9,6 +9,8 @@ import {
 import { todayISO } from "@/lib/format";
 
 
+export const maxDuration = 60;
+
 export const metadata = { title: "Input MASUK" };
 
 export default async function InputMasukPage() {

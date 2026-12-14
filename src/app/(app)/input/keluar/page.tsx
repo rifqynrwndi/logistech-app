@@ -13,6 +13,8 @@ import { todayISO } from "@/lib/format";
 import { SERIAL_ITEM_CODE } from "@/lib/serial";
 
 
+export const maxDuration = 60;
+
 export const metadata = { title: "Input KELUAR" };
 
 export default async function InputKeluarPage() {

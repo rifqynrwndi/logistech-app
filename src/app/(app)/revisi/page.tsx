@@ -5,6 +5,8 @@ import { getAllTransactions, getCommentsByTransaction } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import type { SheetCommentThread, Transaction } from "@/lib/types";
 
+export const maxDuration = 60;
+
 export const metadata = { title: "Perlu revisi" };
 
 function formatCommentTime(value: string) {

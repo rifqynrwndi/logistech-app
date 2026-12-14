@@ -6,6 +6,8 @@ import { todayISO } from "@/lib/format";
 import { encodeTransactions } from "@/lib/transaction-codec";
 
 
+export const maxDuration = 60;
+
 export const metadata = { title: "Transaksi keluar" };
 
 export default async function KeluarPage() {

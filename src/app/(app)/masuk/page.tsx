@@ -5,6 +5,8 @@ import { getAllTransactions, getCommentsByTransaction } from "@/lib/data";
 import { encodeTransactions } from "@/lib/transaction-codec";
 
 
+export const maxDuration = 60;
+
 export const metadata = { title: "Transaksi masuk" };
 
 export default async function MasukPage() {

@@ -15,6 +15,8 @@ import { getDashboardData } from "@/lib/data";
 import { formatDate, formatNumber, todayISO } from "@/lib/format";
 import { getPetugas } from "@/lib/note";
 
+export const maxDuration = 60;
+
 
 export default async function DashboardPage() {
   const data = await getDashboardData();

@@ -1,143 +1,152 @@
 # Logistech
 
-Web app for warehouse transactions: inbound receipts (MASUK), outbound requests (KELUAR), PO allocation, and stock per PO. Google Sheets remains the ledger; Postgres stores users, sessions, and audit events.
+Aplikasi web untuk input nota permintaan (KELUAR), penerimaan barang (MASUK), dan pemantauan stok per PO. Google Sheets `TRANSAKSI` tetap menjadi buku besar.
 
-## Features
+## Status
 
-- Google OAuth login with active-user gating.
-- Dashboard KPIs, activity, data health, and recent transactions.
-- KELUAR/MASUK tables with full-history filtering, search, numbered pagination, detail/edit/delete.
-- KELUAR allocation continues the last-used PO, then newer POs, with editable suggestions and no-PO shortfall.
-- MASUK batch entry, supplier autofill, prior-receipt hints, unit conversion.
-- Stock per PO with status filters, zero-stock at the bottom, and numbered pagination.
-- Light/dark theme, responsive layout, command palette, manual data refresh.
-- Read-only and production-write guards, health endpoint, backup script, audit logging.
+- **Staging write aktif** — aman untuk uji input/edit/hapus tanpa menyentuh production.
+- **Production read-only** tersedia lewat env terpisah.
+- **Google OAuth + Postgres** aktif untuk login, user, dan audit.
+- Production write belum diaktifkan; menunggu backup + persetujuan supervisor.
 
-## Stack
+## Fitur
 
-- Next.js 16 (App Router), React 19, TypeScript
-- Tailwind CSS 4
-- Google Sheets API via `googleapis`
-- Auth.js (NextAuth v5) with Google OAuth
-- Drizzle ORM + Postgres
-- Zod validation
+- Dashboard KPI, Data Health, aktivitas 7 hari, 10 transaksi terakhir.
+- Transaksi KELUAR/MASUK: seluruh riwayat, filter tanggal/tujuan/supplier/PO/petugas, pencarian, pagination angka, edit/hapus.
+- Stok per PO: grup per item/PO, filter status, sisa 0 di bawah, pagination angka, bucket Tanpa PO.
+- Input KELUAR: alokasi lanjut PO terakhir, PO setelahnya, shortfall tanpa PO, edit alokasi, nomor urut khusus item NOMOR URUT.
+- Input MASUK: batch multi-baris, supplier autofill, konversi satuan, info penerimaan sebelumnya.
+- Light/dark, responsive, command palette `Ctrl/Cmd+K`, tombol **Ambil data terbaru**.
 
-## Requirements
-
-- Node.js 20+
-- Postgres database (Supabase/Neon/pooler recommended)
-- Google Cloud project with Sheets API enabled
-- Google OAuth client
-- Service account with access to the spreadsheet
-
-## Setup
+## Jalankan
 
 ```bash
 npm install
-cp .env.example .env.local
-```
-
-Fill `.env.local`:
-
-```env
-DATA_SOURCE=sheets
-APP_ENV=development
-SHEETS_WRITE=false
-
-GOOGLE_SHEET_ID=
-GOOGLE_SHEET_ID_PRODUCTION=
-GOOGLE_APPLICATION_CREDENTIALS=./service-account.json
-
-AUTH_SECRET=
-AUTH_GOOGLE_ID=
-AUTH_GOOGLE_SECRET=
-DATABASE_URL=
-
-PRODUCTION_WRITE_APPROVED=false
-```
-
-Generate `AUTH_SECRET`:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-```
-
-Create the database schema:
-
-```bash
-npm run db:check
-npm run db:migrate
-```
-
-Register an admin before the first login:
-
-```bash
-npm run user:add -- --email=admin@example.com --name="Admin" --admin
-```
-
-Run:
-
-```bash
 npm run dev
-# or
+```
+
+Buka `http://localhost:3000`. Untuk build produksi lokal:
+
+```bash
 npm run build
 npm run start
 ```
 
-## Google OAuth
+## Environment
 
-In Google Cloud Console → APIs & Services → Credentials, create a **Web application** OAuth client.
+Copy `.env.example` ke `.env.local`, lalu isi:
 
-Authorized JavaScript origins:
+```env
+DATA_SOURCE=sheets
+APP_ENV=staging
+SHEETS_WRITE=true
+GOOGLE_SHEET_ID=<staging-sheet-id>
+GOOGLE_APPLICATION_CREDENTIALS=./logistech-*.json
 
-```text
-http://localhost:3000
-https://your-domain.example
+AUTH_SECRET=<random-32-byte>
+AUTH_GOOGLE_ID=<google-oauth-client-id>
+AUTH_GOOGLE_SECRET=<google-oauth-client-secret>
+DATABASE_URL=<postgres-pooler-url>
 ```
 
-Authorized redirect URIs:
+Jangan commit `.env.local`, service account JSON, atau secret lain.
 
-```text
-http://localhost:3000/api/auth/callback/google
-https://your-domain.example/api/auth/callback/google
+## Deploy ke Vercel
+
+Vercel adalah target yang disarankan karena aplikasi ini Next.js 16.
+
+1. Import repo `logistech-app` di Vercel.
+2. Tambahkan environment variables di **Production** (dan Preview bila perlu):
+
+```env
+DATA_SOURCE=sheets
+APP_ENV=production
+GOOGLE_SHEET_ID=<sheet-id>
+GOOGLE_SERVICE_ACCOUNT_JSON=<raw JSON atau base64 service account>
+SHEETS_WRITE=false
+PRODUCTION_WRITE_APPROVED=false
+
+AUTH_SECRET=<random-32-byte>
+AUTH_GOOGLE_ID=<google-oauth-client-id>
+AUTH_GOOGLE_SECRET=<google-oauth-client-secret>
+AUTH_URL=https://<domain-vercel>
+DATABASE_URL=<postgres-pooler-url>
 ```
 
-Put the client ID and secret in `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`.
+`GOOGLE_SERVICE_ACCOUNT_JSON` boleh berupa JSON mentah atau base64. Di Vercel, base64 lebih aman untuk nilai multi-baris.
+
+3. Di Google Cloud OAuth client, tambahkan redirect URI:
+   `https://<domain-vercel>/api/auth/callback/google`
+4. Deploy, lalu buka `/api/health`. Semua `issues` harus kosong.
+5. Login, cek halaman read-only, dan pastikan user ada di tabel `users` dengan `is_active=true`.
+6. Baru aktifkan write setelah backup production dan persetujuan:
+
+```env
+SHEETS_WRITE=true
+PRODUCTION_WRITE_APPROVED=true
+```
+
+Redeploy setelah mengubah env. Jangan pernah mengaktifkan write sebelum auth, database, dan sheet production diverifikasi.
+
+Catatan keamanan:
+
+- Service account hanya diberi akses ke spreadsheet yang dipakai.
+- OAuth consent sebaiknya **Internal** (Google Workspace) atau dibatasi test users.
+- Jangan membagikan link aplikasi ke publik; user tetap harus login dan aktif.
+- Vercel serverless memakai beberapa instance, jadi cache in-memory tidak dibagi. Jika traffic naik, pertimbangkan Redis untuk cache dan rate limit.
+- Netlify bisa dipakai, tetapi dukungan Next.js 16 dan timeout function lebih terbatas. Vercel lebih aman untuk versi ini.
+
+## Database & Auth
+
+```bash
+npm run db:check
+npm run db:migrate
+npm run user:add -- --email=supervisor@domain.com --name="Supervisor" --admin
+```
+
+Login hanya mengizinkan email yang ada di tabel `users` dengan `is_active=true`.
 
 ## Google Sheets
 
-Share the spreadsheet with the service account email as **Editor** for write mode, or **Viewer** for read-only mode.
-
-- `TRANSAKSI` — append-only ledger, 11 columns
-- `PRODUCT LIST` — item names and codes
-- `STOCK` — item stock and minimum
-
-Use a copy of the spreadsheet for staging. Do not test writes against production while `SHEETS_WRITE=false` or before a backup.
-
-## Scripts
+Cek akses, backup, dan health:
 
 ```bash
+node scripts/check-sheets.mjs
 npm run backup:sheet -- --env=staging
 npm run backup:sheet -- --env=production
-npm run db:check
-npm run db:migrate
-npm run user:add -- --email=... --name="..." [--admin] [--inactive]
+curl http://localhost:3000/api/health
 ```
 
-Backups are written to `backups/` as XLSX + JSON + SHA-256 manifest.
+Backup disimpan di `backups/` (gitignored) dalam bentuk XLSX + JSON + manifest SHA-256.
 
-## Security
+## Mode staging vs production
 
-- Never commit `.env.local`, service account JSON, private keys, or backups.
-- [`src/lib/env.ts`](src/lib/env.ts) validates production configuration at startup.
-- Production writes require `SHEETS_WRITE=true` **and** `PRODUCTION_WRITE_APPROVED=true`.
-- Writes targeting `GOOGLE_SHEET_ID_PRODUCTION` are blocked even if `APP_ENV` is misconfigured.
-- Users must exist in Postgres with `is_active=true`; Google emails are auto-linked only after registration.
+Satu instance hanya membaca satu spreadsheet.
 
-## Health
+| Mode | Env | Efek |
+|---|---|---|
+| Staging write | `APP_ENV=staging`, `SHEETS_WRITE=true` | Input/edit/hapus staging aktif. |
+| Production read-only | `APP_ENV=production`, `SHEETS_WRITE=false` | Hanya baca production; write ditolak. |
+| Production write | `APP_ENV=production`, `SHEETS_WRITE=true`, `PRODUCTION_WRITE_APPROVED=true` | Hanya setelah backup + approval. |
 
-```text
-GET /api/health
+Guard production write juga aktif berdasarkan `GOOGLE_SHEET_ID_PRODUCTION`.
+
+## Testing
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
 ```
 
-Returns app mode, data source, write status, and configuration issues.
+## Struktur
+
+- `src/app` — halaman App Router dan route auth/health.
+- `src/components` — shell, tabel, form, pagination, stock explorer.
+- `src/lib` — data, Sheets, PO/stok, auth, codec transaksi, format.
+- `src/db` — schema Drizzle dan koneksi Postgres.
+- `drizzle/` — migration SQL.
+- `scripts/` — backup sheet, cek database, cek sheets, tambah user.
+- `data/` — fallback lokal (gitignored).
+- `backups/` — backup sheet (gitignored).
