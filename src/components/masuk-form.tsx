@@ -4,12 +4,13 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PackagePlus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { saveTransactions, type SaveRowInput } from "@/app/actions";
+import type { SaveRowInput } from "@/app/actions";
 import { SelectMenu } from "@/components/select-menu";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import { encodeMasukNote } from "@/lib/masuk";
 import { convertToBase, getUnitOptions } from "@/lib/po";
+import { saveRows } from "@/lib/save-client";
 import type { ItemWithStock, PoBalance } from "@/lib/types";
 
 interface MasukLine {
@@ -184,7 +185,7 @@ export function MasukForm({
     }
 
     startTransition(async () => {
-      const result = await saveTransactions(rows);
+      const result = await saveRows(rows);
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi masuk tersimpan.`);
         setLines([makeLine("line-initial")]);

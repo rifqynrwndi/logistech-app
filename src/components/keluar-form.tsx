@@ -11,7 +11,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { saveTransactions } from "@/app/actions";
 import { FilterSelect } from "@/components/filter-select";
 import { SelectMenu } from "@/components/select-menu";
 import { cn } from "@/lib/cn";
@@ -24,6 +23,7 @@ import {
   type NotaLineState,
 } from "@/lib/nota";
 import { convertToBase, getUnitOptions } from "@/lib/po";
+import { saveRows } from "@/lib/save-client";
 import {
   parseSerialNumbers,
   SERIAL_ITEM_CODE,
@@ -632,7 +632,7 @@ export function KeluarForm({
     );
 
     startTransition(async () => {
-      const result = await saveTransactions(rows);
+      const result = await saveRows(rows);
       if (result.ok) {
         toast.success(`${result.ids?.length ?? rows.length} transaksi tersimpan.`);
         setLines([]);
