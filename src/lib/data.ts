@@ -213,15 +213,11 @@ export async function getDashboardData(): Promise<DashboardData> {
 }
 
 export async function getCurrentUser(): Promise<User> {
-  let sessionUser = null;
   try {
-    sessionUser = await getSessionUser();
+    const sessionUser = await getSessionUser();
+    if (sessionUser) return sessionUser;
   } catch (error) {
     console.error("Gagal membaca session:", error);
-  }
-  if (sessionUser) {
-    const user = await readUserByEmail(sessionUser.email);
-    if (user?.isActive) return user;
   }
   const user = await readUserByEmail(currentUser.email);
   return user ?? currentUser;
@@ -229,11 +225,7 @@ export async function getCurrentUser(): Promise<User> {
 
 export async function getWriteUser(): Promise<User> {
   const sessionUser = await getSessionUser();
-  if (sessionUser) {
-    const user = await readUserByEmail(sessionUser.email);
-    if (user?.isActive) return user;
-    throw new Error("Akses belum aktif. Hubungi supervisor.");
-  }
+  if (sessionUser) return sessionUser;
   if (authConfigured()) {
     throw new Error("Silakan login ulang untuk melanjutkan.");
   }

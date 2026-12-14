@@ -50,21 +50,5 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       user.isActive = record.isActive;
       return true;
     },
-    async session({ session }) {
-      if (session.user?.email) {
-        const email = session.user.email.toLowerCase();
-        const [record] = await db!
-          .select()
-          .from(users)
-          .where(eq(users.email, email))
-          .limit(1);
-        if (record) {
-          session.user.id = record.id;
-          session.user.isAdmin = record.isAdmin;
-          session.user.isActive = record.isActive;
-        }
-      }
-      return session;
-    },
   },
 });
