@@ -35,6 +35,15 @@ export function keluarFileName(iso: string) {
   return `NOTA-KELUAR-${dateFileLabel(iso)}.xlsx`;
 }
 
+export function sortKeluarRows(rows: NotaSummary[]) {
+  return [...rows].sort(
+    (a, b) =>
+      a.tujuan.localeCompare(b.tujuan, "id", { sensitivity: "base" }) ||
+      a.namaItem.localeCompare(b.namaItem, "id", { sensitivity: "base" }) ||
+      a.code.localeCompare(b.code, "id", { sensitivity: "base" }),
+  );
+}
+
 export function buildKeluarWorkbook(rows: NotaSummary[], dateISO: string) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Logistech";

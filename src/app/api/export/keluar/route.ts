@@ -4,6 +4,7 @@ import { summarizeNotaRows } from "@/lib/nota";
 import {
   keluarFileName,
   renderKeluarWorkbook,
+  sortKeluarRows,
 } from "@/lib/spreadsheet-keluar";
 
 export const maxDuration = 60;
@@ -35,7 +36,7 @@ export async function GET() {
     );
   }
 
-  const summaries = summarizeNotaRows(rows);
+  const summaries = sortKeluarRows(summarizeNotaRows(rows));
   const file = await renderKeluarWorkbook(summaries, today);
 
   return new Response(file, {
