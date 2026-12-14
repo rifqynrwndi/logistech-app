@@ -13,7 +13,8 @@ import {
   encodeSheetTransaction,
 } from "@/lib/transaction-codec";
 
-const CACHE_TTL = 20_000;
+const CACHE_TTL = 60_000;
+const COMMENT_CACHE_TTL = 5 * 60_000;
 const RECENT_COMMENT_DAYS = 7;
 
 let client: ReturnType<typeof google.sheets> | null = null;
@@ -24,6 +25,9 @@ let commentCache: {
   at: number;
   byTransaction: Record<string, SheetCommentThread[]>;
 } | null = null;
+let commentRequest: Promise<
+  Record<string, SheetCommentThread[]>
+> | null = null;
 let transactionSheetId: number | null = null;
 
 export function isSheetsMode() {
@@ -55,6 +59,7 @@ export function invalidateSheetsCache() {
   itemCache = null;
   stockItemCache = null;
   commentCache = null;
+  commentRequest = null;
 }
 
 async function readRange(range: string) {
@@ -164,24 +169,19 @@ function columnLabel(index: number) {
   return label;
 }
 
-export async function readSheetComments(
-  force = false,
-): Promise<Record<string, SheetCommentThread[]>> {
-  if (
-    !force &&
-    commentCache &&
-    Date.now() - commentCache.at < CACHE_TTL
-  ) {
-    return commentCache.byTransaction;
-  }
-
+async function loadSheetComments(): Promise<
+  Record<string, SheetCommentThread[]>
+> {
   const targetSheetId = await getTransactionSheetId();
   const [result, idRows] = await Promise.all([
-    sheets().spreadsheets.get({
-      spreadsheetId: sheetId(),
-      commentsViewMode: "COMMENTS_VIEW_MODE_INCLUDED",
-      fields: "sheets(properties(sheetId,title),commentAnchors),comments",
-    }),
+    sheets().spreadsheets.get(
+      {
+        spreadsheetId: sheetId(),
+        commentsViewMode: "COMMENTS_VIEW_MODE_INCLUDED",
+        fields: "sheets(properties(sheetId,title),commentAnchors),comments",
+      },
+      { retryConfig: { retry: 0 } },
+    ),
     readRange("TRANSAKSI!A2:A"),
   ]);
 
@@ -255,21 +255,36 @@ export async function readSheetComments(
   const byTransaction: Record<string, SheetCommentThread[]> = {};
 
   if (candidates.length > 0) {
-    const colorResult = await sheets().spreadsheets.get({
-      spreadsheetId: sheetId(),
-      ranges: candidates.map((candidate) => candidate.range),
-      includeGridData: true,
-      fields:
-        "sheets.data.rowData.values.userEnteredFormat.backgroundColor",
-    });
+    const ranges = Array.from(
+      new Set(candidates.map((candidate) => candidate.range)),
+    );
+    const colorResult = await sheets().spreadsheets.get(
+      {
+        spreadsheetId: sheetId(),
+        ranges,
+        includeGridData: true,
+        fields:
+          "sheets.data.rowData.values.userEnteredFormat.backgroundColor",
+      },
+      { retryConfig: { retry: 0 } },
+    );
     const colorData =
       (colorResult.data as unknown as CommentColorResponse).sheets?.[0]
         ?.data ?? [];
-
-    candidates.forEach((candidate, index) => {
-      const background =
+    const colorByRange = new Map<
+      string,
+      { red?: number | null; green?: number | null; blue?: number | null } | undefined
+    >();
+    ranges.forEach((range, index) => {
+      colorByRange.set(
+        range,
         colorData[index]?.rowData?.[0]?.values?.[0]?.userEnteredFormat
-          ?.backgroundColor;
+          ?.backgroundColor ?? undefined,
+      );
+    });
+
+    candidates.forEach((candidate) => {
+      const background = colorByRange.get(candidate.range);
       const yellow =
         background &&
         (background.red ?? 0) >= 0.9 &&
@@ -287,6 +302,37 @@ export async function readSheetComments(
 
   commentCache = { at: Date.now(), byTransaction };
   return byTransaction;
+}
+
+export async function readSheetComments(
+  force = false,
+): Promise<Record<string, SheetCommentThread[]>> {
+  if (
+    !force &&
+    commentCache &&
+    Date.now() - commentCache.at < COMMENT_CACHE_TTL
+  ) {
+    return commentCache.byTransaction;
+  }
+  if (commentRequest) return commentRequest;
+
+  const request = loadSheetComments()
+    .catch((error) => {
+      console.error(
+        "Gagal membaca komentar Sheets:",
+        error instanceof Error ? error.message : error,
+      );
+      const stale = commentCache?.byTransaction ?? {};
+      // Back off after a quota error instead of retrying on every request.
+      commentCache = { at: Date.now(), byTransaction: stale };
+      return stale;
+    })
+    .finally(() => {
+      if (commentRequest === request) commentRequest = null;
+    });
+
+  commentRequest = request;
+  return request;
 }
 
 export async function resolveSheetComment(commentId: string) {

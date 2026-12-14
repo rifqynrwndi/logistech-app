@@ -9,6 +9,7 @@ export function RevisionCount() {
     let alive = true;
 
     async function load() {
+      if (document.visibilityState !== "visible") return;
       try {
         const response = await fetch("/api/revisi/count", {
           cache: "no-store",
@@ -22,7 +23,7 @@ export function RevisionCount() {
     }
 
     load();
-    const timer = window.setInterval(load, 60_000);
+    const timer = window.setInterval(load, 5 * 60_000);
     window.addEventListener("revisi-updated", load);
     return () => {
       alive = false;
