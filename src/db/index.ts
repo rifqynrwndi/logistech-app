@@ -24,6 +24,10 @@ export function getDb(): PostgresJsDatabase<typeof schema> | null {
         idle_timeout: 20,
         connect_timeout: 10,
         prepare: false,
+        queue_timeout: 5,
+        query_timeout: 10,
+        cancel_timeout: 3,
+        max_lifetime: 300,
       }),
       { schema },
     );
