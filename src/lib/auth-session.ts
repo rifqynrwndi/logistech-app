@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { authConfigured } from "./auth-enabled";
 import type { UserStatus } from "./types";
 
@@ -10,7 +11,7 @@ export interface SessionUser {
   status: UserStatus;
 }
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   if (!authConfigured()) return null;
 
   const { auth } = await import("@/auth");
@@ -32,4 +33,4 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     isActive: Boolean(session.user.isActive),
     status,
   };
-}
+});
