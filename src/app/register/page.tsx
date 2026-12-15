@@ -11,7 +11,7 @@ import { authConfigured } from "@/lib/auth-enabled";
 import { getSessionUser } from "@/lib/auth-session";
 import { registerWithGoogle } from "@/app/login/actions";
 
-export const metadata = { title: "Daftar · Logistech" };
+export const metadata = { title: "Daftar" };
 
 const statusMessages: Record<
   string,

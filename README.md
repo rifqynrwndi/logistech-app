@@ -104,7 +104,10 @@ npm run db:migrate
 npm run user:add -- --email=supervisor@domain.com --name="Supervisor" --admin
 ```
 
-Login hanya mengizinkan email yang ada di tabel `users` dengan `is_active=true`.
+Pengguna bisa mendaftar lewat `/register` menggunakan Google. Akun baru
+tersimpan dengan status `pending` dan belum bisa masuk sampai admin menyetujui
+atau menolak pendaftaran di `/users`. Login hanya mengizinkan akun dengan
+`status='active'` dan `is_active=true`.
 
 ## Google Sheets
 

@@ -6,7 +6,7 @@ import { authErrorMessage } from "@/lib/auth-errors";
 import { getSessionUser } from "@/lib/auth-session";
 import { loginWithGoogle } from "./actions";
 
-export const metadata = { title: "Masuk · Logistech" };
+export const metadata = { title: "Masuk" };
 
 export default async function LoginPage({
   searchParams,
