@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { UserEditForm } from "@/components/user-edit-form";
-import { getUserById } from "@/lib/data";
+import { getCurrentUser, getUserById } from "@/lib/data";
 
 export const metadata = { title: "Edit pengguna" };
 
@@ -12,6 +12,8 @@ export default async function EditUserPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const current = await getCurrentUser();
+  if (!current.isAdmin) redirect("/");
   const user = await getUserById(id);
 
   if (!user) notFound();

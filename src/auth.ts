@@ -1,9 +1,10 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accounts, sessions, users, verificationTokens } from "@/db/schema";
+import { decideSignIn } from "@/lib/auth-signin";
+import { createPendingUser, getUserByEmail } from "@/lib/store/users";
 
 const db = getDb();
 
@@ -32,23 +33,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/login", error: "/auth/error" },
   callbacks: {
     async signIn({ user }) {
-      if (!db || !user.email) return false;
+      if (!user.email) return false;
       const email = user.email.toLowerCase();
-      const [record] = await db
-        .select()
-        .from(users)
-        .where(eq(users.email, email))
-        .limit(1);
 
-      // Users must be provisioned first (npm run user:add) and active.
-      // Unknown emails are rejected before the adapter creates a row.
-      if (!record || !record.isActive) return false;
+      try {
+        const record = await getUserByEmail(email);
+        const decision = decideSignIn(record);
+        if (decision.type === "redirect") {
+          if (!record) {
+            await createPendingUser(email, user.name);
+          }
+          return decision.to;
+        }
 
-      user.id = record.id;
-      user.name = record.name ?? user.name;
-      user.isAdmin = record.isAdmin;
-      user.isActive = record.isActive;
-      return true;
+        user.id = decision.patch.id;
+        user.name = decision.patch.name ?? user.name;
+        user.isAdmin = decision.patch.isAdmin;
+        user.isActive = decision.patch.isActive;
+        user.status = decision.patch.status;
+        return true;
+      } catch (error) {
+        console.error("Gagal memproses pendaftaran Google:", error);
+        return false;
+      }
     },
   },
 });

@@ -9,3 +9,11 @@ export async function loginWithGoogle() {
   const { signIn } = await import("@/auth");
   await signIn("google", { redirectTo: "/" });
 }
+
+export async function registerWithGoogle() {
+  if (!authConfigured()) {
+    throw new Error("Login Google belum dikonfigurasi.");
+  }
+  const { signIn } = await import("@/auth");
+  await signIn("google", { redirectTo: "/" });
+}

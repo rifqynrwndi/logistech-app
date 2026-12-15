@@ -54,14 +54,15 @@ const sql = postgres(process.env.DATABASE_URL, {
 
 try {
   const [row] = await sql`
-    insert into users (id, email, name, is_admin, is_active)
-    values (${userId(email)}, ${email}, ${name}, ${isAdmin}, ${isActive})
+    insert into users (id, email, name, is_admin, is_active, status)
+    values (${userId(email)}, ${email}, ${name}, ${isAdmin}, ${isActive}, 'active')
     on conflict (email) do update set
       name = excluded.name,
       is_admin = excluded.is_admin,
       is_active = excluded.is_active,
+      status = 'active',
       updated_at = now()
-    returning id, email, name, is_admin, is_active
+    returning id, email, name, is_admin, is_active, status
   `;
   console.log("User siap:", row);
 } finally {

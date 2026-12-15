@@ -10,7 +10,7 @@ const messages: Record<
   AccessDenied: {
     title: "Akses belum diberikan",
     description:
-      "Akun Google ini belum terdaftar atau belum diaktifkan. Hubungi supervisor untuk menambahkan akses.",
+      "Akun Google ini belum terdaftar, masih menunggu persetujuan, atau sudah dinonaktifkan. Daftar lewat halaman pendaftaran atau hubungi admin.",
   },
   Configuration: {
     title: "Konfigurasi login bermasalah",

@@ -337,7 +337,7 @@ export const transactions: Transaction[] = generated.sort((a, b) => {
   return b.id.localeCompare(a.id);
 });
 
-const seedUsers: Omit<User, "id">[] = [
+const seedUsers: Omit<User, "id" | "status">[] = [
   { email: "nirwandy.rifqy@gmail.com", name: "Nirwandy", isAdmin: true, isActive: true },
   { email: "wisnawatilogistik@gmail.com", name: "Wisnawati", isAdmin: false, isActive: true },
   { email: "nuriatisuparman07@gmail.com", name: "Nuria", isAdmin: false, isActive: true },
@@ -352,6 +352,7 @@ const seedUsers: Omit<User, "id">[] = [
 export const users: User[] = seedUsers.map((user) => ({
   ...user,
   id: userId(user.email),
+  status: "active",
 }));
 
 export const currentUser = users[0];

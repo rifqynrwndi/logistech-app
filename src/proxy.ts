@@ -11,7 +11,11 @@ export function proxy(request: NextRequest) {
   if (!authConfigured()) return NextResponse.next();
 
   const pathname = request.nextUrl.pathname;
-  if (pathname === "/login" || pathname === "/auth/error") {
+  if (
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/auth/error"
+  ) {
     return NextResponse.next();
   }
 

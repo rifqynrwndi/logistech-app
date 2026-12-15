@@ -101,10 +101,14 @@ export interface SheetCommentThread {
   replies: SheetCommentReply[];
 }
 
+export type UserStatus = "pending" | "active" | "rejected";
+
 export interface User {
   id: string;
   email: string;
   name: string;
   isAdmin: boolean;
   isActive: boolean;
+  status: UserStatus;
+  createdAt?: string;
 }

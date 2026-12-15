@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { User } from "@/lib/types";
+import { PendingUserCount } from "./pending-user-count";
 import { RevisionCount } from "./revision-count";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -111,6 +112,7 @@ export function SideNav({ user }: { user: User }) {
                     />
                     <span>{item.label}</span>
                     {item.href === "/revisi" && <RevisionCount />}
+                    {item.href === "/users" && <PendingUserCount />}
                   </Link>
                 );
               })}

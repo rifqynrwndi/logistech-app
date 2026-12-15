@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { updateUser } from "@/app/actions";
+import { accountStatusLabel, accountStatusOf } from "@/lib/user-status";
 import type { User } from "@/lib/types";
 
 export function UserEditForm({ user }: { user: User }) {
@@ -14,6 +15,13 @@ export function UserEditForm({ user }: { user: User }) {
   const [isAdmin, setIsAdmin] = useState(user.isAdmin);
   const [isActive, setIsActive] = useState(user.isActive);
   const [pending, startTransition] = useTransition();
+  const status = accountStatusOf(user);
+  const statusClass = {
+    active: "text-green",
+    inactive: "text-muted",
+    pending: "text-amber",
+    rejected: "text-red-ink",
+  }[status];
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,6 +70,13 @@ export function UserEditForm({ user }: { user: User }) {
           />
         </label>
 
+        <div className="flex items-center justify-between rounded-lg border border-line bg-surface-2/40 px-3 py-2 sm:col-span-2">
+          <span className="text-[11px] text-muted">Status akun saat ini</span>
+          <span className={`text-[12px] font-medium ${statusClass}`}>
+            {accountStatusLabel[status]}
+          </span>
+        </div>
+
         <label className="flex items-start gap-2 rounded-lg border border-line bg-surface-2/40 p-3">
           <input
             type="checkbox"
@@ -87,15 +102,16 @@ export function UserEditForm({ user }: { user: User }) {
           <span>
             <span className="block text-[12px] font-medium text-ink">Aktif</span>
             <span className="block text-[11px] text-muted">
-              Boleh login setelah auth aktif.
+              Centang untuk mengaktifkan akun, termasuk menyetujui pendaftar.
+              Hapus centang untuk menonaktifkan login.
             </span>
           </span>
         </label>
       </div>
 
       <p className="mt-4 rounded-lg border border-line bg-surface-2/40 px-3 py-2 text-[11px] text-muted">
-        Perubahan hanya di daftar akses lokal. Login Google dan pengecekan
-        allowlist server belum diaktifkan.
+        Akun berstatus Pending atau Ditolak, serta akun yang tidak aktif, tidak
+        bisa masuk ke aplikasi.
       </p>
 
       <div className="mt-5 flex items-center justify-end gap-2">

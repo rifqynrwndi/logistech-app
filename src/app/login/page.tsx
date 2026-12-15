@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { LogIn, ShieldCheck, TriangleAlert } from "lucide-react";
 import { authConfigured } from "@/lib/auth-enabled";
 import { authErrorMessage } from "@/lib/auth-errors";
@@ -69,7 +70,14 @@ export default async function LoginPage({
         )}
 
         <p className="mt-4 text-[11px] text-muted">
-          Belum punya akses? Hubungi supervisor untuk mengaktifkan akun.
+          Belum punya akun?{" "}
+          <Link
+            href="/register"
+            className="font-medium text-navy underline-offset-2 hover:underline"
+          >
+            Daftar di sini
+          </Link>
+          . Akun baru perlu disetujui admin sebelum bisa masuk.
         </p>
       </div>
     </main>

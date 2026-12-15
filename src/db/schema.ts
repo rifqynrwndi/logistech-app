@@ -10,7 +10,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { Transaction } from "@/lib/types";
+import type { Transaction, UserStatus } from "@/lib/types";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -20,6 +20,7 @@ export const users = pgTable("users", {
   image: text("image"),
   isAdmin: boolean("is_admin").notNull().default(false),
   isActive: boolean("is_active").notNull().default(false),
+  status: text("status").$type<UserStatus>().notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

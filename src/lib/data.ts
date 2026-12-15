@@ -2,6 +2,7 @@ import "server-only";
 
 import { format, subDays } from "date-fns";
 import { id as localeId } from "date-fns/locale";
+import { redirect } from "next/navigation";
 import {
   currentUser,
   items,
@@ -213,11 +214,14 @@ export async function getDashboardData(): Promise<DashboardData> {
 }
 
 export async function getCurrentUser(): Promise<User> {
-  try {
-    const sessionUser = await getSessionUser();
-    if (sessionUser) return sessionUser;
-  } catch (error) {
-    console.error("Gagal membaca session:", error);
+  if (authConfigured()) {
+    try {
+      const sessionUser = await getSessionUser();
+      if (sessionUser) return sessionUser;
+    } catch (error) {
+      console.error("Gagal membaca session:", error);
+    }
+    redirect("/login");
   }
   const user = await readUserByEmail(currentUser.email);
   return user ?? currentUser;
