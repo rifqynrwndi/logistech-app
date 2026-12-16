@@ -78,6 +78,14 @@ export function serialNumbersFromNote(note: string): number[] {
     }
   }
 
+  // Notes like "Nisma(M.SYARKAWI) 11,16,21" or "Nisma(M.SYARKAWI)2,4,7,8,9"
+  // put the serial list after the closing parenthesis without "NO".
+  for (const match of normalized.matchAll(/\)\s*([0-9][0-9\s,&\-]*)$/g)) {
+    for (const number of parseSerialNumbers(match[1])) {
+      if (number > 0 && number < 100) numbers.add(number);
+    }
+  }
+
   if (numbers.size === 0) {
     const trailing = normalized.match(/(?:^|\s)(\d{1,3})\s*$/);
     if (trailing) numbers.add(Number(trailing[1]));
