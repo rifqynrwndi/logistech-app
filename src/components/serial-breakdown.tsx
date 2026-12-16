@@ -124,7 +124,7 @@ export function SerialBreakdownPanel({
         Dihitung dari MASUK terakhir tiap nomor urut di PO-nya dan semua KELUAR
         setelah tanggal itu. Qty yang menulis beberapa nomor urut dibagi rata.
         Total rincian bisa berbeda dari total stok PO karena data lama dan
-        netting.
+        netting. PO tanpa sisa tidak ditampilkan di daftar PO item ini.
       </p>
     </div>
   );

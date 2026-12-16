@@ -121,26 +121,30 @@ export function StockExplorer({
 
   const itemGroups = useMemo(() => {
     return itemRows
-      .map((item) => ({
-        item,
-        children: rows
-          .filter(
-            (row) =>
-              (row.kind === "po" || row.kind === "no-po") &&
-              row.itemCode === item.itemCode,
-          )
-          .sort(
-            (a, b) =>
-              zeroLast(a.balance, b.balance) ||
-              (a.po ?? "Tanpa PO").localeCompare(b.po ?? "Tanpa PO"),
-          ),
-      }))
+      .map((item) => {
+        const hideEmptyPos = serialByCode.has(item.itemCode);
+        return {
+          item,
+          children: rows
+            .filter(
+              (row) =>
+                (row.kind === "po" || row.kind === "no-po") &&
+                row.itemCode === item.itemCode &&
+                (!hideEmptyPos || row.balance > 0),
+            )
+            .sort(
+              (a, b) =>
+                zeroLast(a.balance, b.balance) ||
+                (a.po ?? "Tanpa PO").localeCompare(b.po ?? "Tanpa PO"),
+            ),
+        };
+      })
       .sort(
         (a, b) =>
           zeroLast(a.item.balance, b.item.balance) ||
           a.item.itemName.localeCompare(b.item.itemName),
       );
-  }, [itemRows, rows]);
+  }, [itemRows, rows, serialByCode]);
 
   const poGroups = useMemo(() => {
     const map = new Map<
@@ -150,6 +154,7 @@ export function StockExplorer({
 
     for (const row of rows) {
       if (row.kind === "item") continue;
+      if (serialByCode.has(row.itemCode) && row.balance <= 0) continue;
       const key = row.po ?? "no-po";
       const group = map.get(key) ?? {
         key,
@@ -175,7 +180,7 @@ export function StockExplorer({
         const bTotal = groupTotal(b.rows).balance;
         return zeroLast(aTotal, bTotal) || a.po.localeCompare(b.po);
       });
-  }, [rows]);
+  }, [rows, serialByCode]);
 
   const needle = query.trim().toLowerCase();
 
