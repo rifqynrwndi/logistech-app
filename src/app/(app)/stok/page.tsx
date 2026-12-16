@@ -1,6 +1,6 @@
 import { StockExplorer } from "@/components/stock-explorer";
 import type { StockStatusFilter } from "@/lib/stock-view";
-import { getStockRows } from "@/lib/data";
+import { getSerialStockBreakdowns, getStockRows } from "@/lib/data";
 
 
 export const maxDuration = 60;
@@ -22,7 +22,10 @@ export default async function StokPage({
     negative: "minus",
   };
   const initialFilter = filters[params.filter ?? ""] ?? "all";
-  const rows = await getStockRows();
+  const [rows, serialBreakdowns] = await Promise.all([
+    getStockRows(),
+    getSerialStockBreakdowns(),
+  ]);
 
   return (
     <div>
@@ -32,7 +35,11 @@ export default async function StokPage({
         </h2>
       </div>
 
-      <StockExplorer rows={rows} initialFilter={initialFilter} />
+      <StockExplorer
+        rows={rows}
+        serialBreakdowns={serialBreakdowns}
+        initialFilter={initialFilter}
+      />
     </div>
   );
 }

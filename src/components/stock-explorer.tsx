@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Pagination } from "@/components/pagination";
+import { SerialBreakdownPanel } from "@/components/serial-breakdown";
 import { stockStatusOf } from "@/lib/stock-status";
 import {
   groupTotal,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/stock-view";
 import { paginate } from "@/lib/table-state";
 import { formatDate, formatNumber } from "@/lib/format";
+import type { SerialStockBreakdown } from "@/lib/serial-stock";
 import type { StockRow } from "@/lib/types";
 
 type GroupMode = "item" | "po";
@@ -95,12 +97,21 @@ function BalanceMeter({
 
 export function StockExplorer({
   rows,
+  serialBreakdowns = [],
   initialFilter = "all",
 }: {
   rows: StockRow[];
+  serialBreakdowns?: SerialStockBreakdown[];
   initialFilter?: StockStatusFilter;
 }) {
   const itemRows = useMemo(() => rows.filter((row) => row.kind === "item"), [rows]);
+  const serialByCode = useMemo(
+    () =>
+      new Map(
+        serialBreakdowns.map((breakdown) => [breakdown.itemCode, breakdown]),
+      ),
+    [serialBreakdowns],
+  );
   const [groupBy, setGroupBy] = useState<GroupMode>("item");
   const [query, setQuery] = useState("");
   const [balanceFilter, setBalanceFilter] =
@@ -332,6 +343,7 @@ export function StockExplorer({
                       open={open}
                       onToggle={() => toggle(item.key)}
                       state={state}
+                      serial={serialByCode.get(item.itemCode)}
                     />
                   );
                 })
@@ -364,6 +376,7 @@ export function StockExplorer({
                     group={group}
                     total={total}
                     state={state}
+                    serialByCode={serialByCode}
                   />
                 );
               })
@@ -394,12 +407,14 @@ function ItemGroupRows({
   open,
   onToggle,
   state,
+  serial,
 }: {
   item: StockRow;
   poRows: StockRow[];
   open: boolean;
   onToggle: () => void;
   state: { label: string; dot: string; text: string };
+  serial?: SerialStockBreakdown;
 }) {
   return (
     <>
@@ -417,7 +432,14 @@ function ItemGroupRows({
               <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-muted" strokeWidth={1.75} />
             )}
             <span className="min-w-0">
-              <span className="block truncate font-medium text-ink">{item.itemName}</span>
+              <span className="block truncate font-medium text-ink">
+                {item.itemName}
+                {serial && (
+                  <span className="ml-1.5 inline-block rounded bg-navy/10 px-1 py-0.5 align-middle text-[9px] font-medium text-navy">
+                    nomor urut
+                  </span>
+                )}
+              </span>
               <span className="mt-0.5 block font-mono text-[11px] text-muted">
                 {item.itemCode}
               </span>
@@ -485,6 +507,13 @@ function ItemGroupRows({
             </tr>
           );
         })}
+      {open && serial && (
+        <tr className="border-b border-line/60 bg-surface-2/20">
+          <td colSpan={8} className="px-4 py-3 lg:pl-11">
+            <SerialBreakdownPanel breakdown={serial} />
+          </td>
+        </tr>
+      )}
     </>
   );
 }
@@ -493,11 +522,14 @@ function PoGroupRows({
   group,
   total,
   state,
+  serialByCode,
 }: {
   group: { key: string; po: string; supplier: string; rows: StockRow[] };
   total: { received: number; issued: number; balance: number };
   state: { label: string; dot: string; text: string };
+  serialByCode: Map<string, SerialStockBreakdown>;
 }) {
+  const [openSerial, setOpenSerial] = useState<string | null>(null);
   const dates = group.rows
     .flatMap((row) => [row.firstReceived, row.lastReceived])
     .filter((value): value is string => Boolean(value))
@@ -540,35 +572,85 @@ function PoGroupRows({
       </tr>
       {group.rows.map((row) => {
         const rowState = stateOf(row);
+        const serial = serialByCode.get(row.itemCode);
+        const serialOpen = openSerial === row.key;
         return (
-          <tr key={row.key} className="border-b border-line/50 text-[11px]">
-            <td className="py-2.5 pl-8 pr-4">
-              <span className="block truncate text-ink">{row.itemName}</span>
-              <span className="font-mono text-[11px] text-muted">{row.itemCode}</span>
-            </td>
-            <td className="px-3 py-2.5 text-muted">{row.supplier ?? "—"}</td>
-            <td className="px-3 py-2.5">
-              <ReceivedDate first={row.firstReceived} last={row.lastReceived} />
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-muted">
-              {formatNumber(row.received)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-muted">
-              {formatNumber(row.issued)}
-            </td>
-            <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-ink">
-              {formatNumber(row.balance)}
-            </td>
-            <td className="hidden px-3 py-2.5 sm:table-cell">
-              <BalanceMeter received={row.received} issued={row.issued} balance={row.balance} />
-            </td>
-            <td className="px-3 py-2.5">
-              <span className={cn("inline-flex items-center gap-1.5 text-[11px]", rowState.text)}>
-                <span className={cn("size-1.5 rounded-full", rowState.dot)} />
-                {rowState.label}
-              </span>
-            </td>
-          </tr>
+          <Fragment key={row.key}>
+            <tr className="border-b border-line/50 text-[11px]">
+              <td className="py-2.5 pl-8 pr-4">
+                <span className="block truncate text-ink">{row.itemName}</span>
+                <span className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted">
+                  {row.itemCode}
+                  {serial && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenSerial(serialOpen ? null : row.key)
+                      }
+                      aria-expanded={serialOpen}
+                      className="inline-flex items-center gap-0.5 rounded border border-line bg-surface px-1.5 py-0.5 font-sans text-[9px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+                    >
+                      {serialOpen ? (
+                        <ChevronDown
+                          className="size-2.5"
+                          strokeWidth={1.75}
+                        />
+                      ) : (
+                        <ChevronRight
+                          className="size-2.5"
+                          strokeWidth={1.75}
+                        />
+                      )}
+                      Rincian nomor urut
+                    </button>
+                  )}
+                </span>
+              </td>
+              <td className="px-3 py-2.5 text-muted">{row.supplier ?? "—"}</td>
+              <td className="px-3 py-2.5">
+                <ReceivedDate
+                  first={row.firstReceived}
+                  last={row.lastReceived}
+                />
+              </td>
+              <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-muted">
+                {formatNumber(row.received)}
+              </td>
+              <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-muted">
+                {formatNumber(row.issued)}
+              </td>
+              <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono tabular-nums text-ink">
+                {formatNumber(row.balance)}
+              </td>
+              <td className="hidden px-3 py-2.5 sm:table-cell">
+                <BalanceMeter
+                  received={row.received}
+                  issued={row.issued}
+                  balance={row.balance}
+                />
+              </td>
+              <td className="px-3 py-2.5">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-[11px]",
+                    rowState.text,
+                  )}
+                >
+                  <span
+                    className={cn("size-1.5 rounded-full", rowState.dot)}
+                  />
+                  {rowState.label}
+                </span>
+              </td>
+            </tr>
+            {serial && serialOpen && (
+              <tr className="border-b border-line/60 bg-surface-2/20">
+                <td colSpan={8} className="px-4 py-3 lg:pl-11">
+                  <SerialBreakdownPanel breakdown={serial} />
+                </td>
+              </tr>
+            )}
+          </Fragment>
         );
       })}
     </>

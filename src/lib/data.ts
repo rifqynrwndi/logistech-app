@@ -17,6 +17,10 @@ import { buildCatalogModel, type CatalogModel } from "@/lib/catalog";
 import { buildPoSupplierNotes } from "@/lib/nota";
 import { computeRawPoBalancesFromRows } from "@/lib/po";
 import { serialPoMap, type SerialPo } from "@/lib/serial";
+import {
+  buildSerialStockBreakdowns,
+  type SerialStockBreakdown,
+} from "@/lib/serial-stock";
 import { stockStatusOf } from "@/lib/stock-status";
 import {
   invalidateSheetsCache,
@@ -137,6 +141,12 @@ export async function getRawPoBalancesForItem(
 ): Promise<PoBalance[]> {
   if (!isSheetsMode()) return [];
   return computeRawPoBalancesFromRows(await getAllTransactions(), code);
+}
+
+export async function getSerialStockBreakdowns(): Promise<
+  SerialStockBreakdown[]
+> {
+  return buildSerialStockBreakdowns(await getAllTransactions());
 }
 
 export async function getPoSupplierNotes(): Promise<Record<string, string>> {

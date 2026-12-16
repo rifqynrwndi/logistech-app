@@ -24,24 +24,14 @@ import {
 import { convertToBase, getUnitOptions } from "@/lib/po";
 import { saveRows } from "@/lib/save-client";
 import {
+  isSerialItem,
   parseSerialNumbers,
-  SERIAL_ITEM_CODE,
   type SerialPo,
 } from "@/lib/serial";
 import { useScrollActiveOption } from "@/lib/use-scroll-active-option";
 import type { Allocation, ItemWithStock, PoBalance } from "@/lib/types";
 
 type PendingLine = NotaLineState & { key: string };
-
-const SERIAL_ITEM_NAME = "NOMOR URUT 3,5 X 1,5 BIRU 1 MIKA";
-
-function needsSerialNumber(item: ItemWithStock | null) {
-  if (!item) return false;
-  return (
-    item.code === SERIAL_ITEM_CODE ||
-    item.name.trim().toUpperCase().includes(SERIAL_ITEM_NAME)
-  );
-}
 
 interface KeluarFormProps {
   items: ItemWithStock[];
@@ -288,7 +278,7 @@ export function KeluarForm({
   const [pending, setPending] = useState(false);
 
   const balances = selectedItem
-    ? needsSerialNumber(selectedItem) && serialPoBalances.length > 0
+    ? isSerialItem(selectedItem) && serialPoBalances.length > 0
       ? serialPoBalances
       : poByCode[selectedItem.code] ?? []
     : [];
@@ -312,7 +302,7 @@ export function KeluarForm({
 
   useScrollActiveOption(itemListRef, activeIndex, focused, "data-item-index");
 
-  const requiresSerial = needsSerialNumber(selectedItem);
+  const requiresSerial = isSerialItem(selectedItem);
   const serialNumbers = requiresSerial ? parseSerialNumbers(serial) : [];
   const serialMatches = serialNumbers.map((number) => ({
     number,
@@ -376,7 +366,7 @@ export function KeluarForm({
     serialValue: string,
     baseQty: number,
   ): Allocation[] | null {
-    if (!item || !needsSerialNumber(item) || !serialValue.trim() || baseQty <= 0) {
+    if (!item || !isSerialItem(item) || !serialValue.trim() || baseQty <= 0) {
       return null;
     }
     const numbers = parseSerialNumbers(serialValue);

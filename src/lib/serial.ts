@@ -1,6 +1,17 @@
 import type { Transaction } from "./types";
 
 export const SERIAL_ITEM_CODE = "B040070001";
+export const SERIAL_ITEM_NAME = "NOMOR URUT 3,5 X 1,5 BIRU 1 MIKA";
+
+export function isSerialItem(
+  item: { code: string; name: string } | null | undefined,
+): boolean {
+  if (!item) return false;
+  return (
+    item.code === SERIAL_ITEM_CODE ||
+    item.name.trim().toUpperCase().includes(SERIAL_ITEM_NAME)
+  );
+}
 
 export interface SerialPo {
   po: string;
